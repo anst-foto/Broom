@@ -7,11 +7,38 @@ on:
       - develop
       - 'release/**'
       - 'hotfix/**'
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
+      - '.editorconfig'
   pull_request:
     branches:
       - develop
       - master
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
+      - '.editorconfig'
   workflow_dispatch:
+    inputs:
+      strictness:
+        description: 'Проверять предупреждения как ошибки'
+        type: choice
+        options:
+          - warnings
+          - errors-only
+        default: warnings
+      targets:
+        description: 'Что проверять'
+        type: choice
+        options:
+          - all
+          - Broom.ps1
+        default: all
 
 permissions:
   contents: read
@@ -20,10 +47,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PSANALYZER_VERSION: '1.25.0'
+
 jobs:
   analyzer:
     name: PSScriptAnalyzer (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -32,20 +63,26 @@ jobs:
           - ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install PSScriptAnalyzer
         shell: pwsh
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -AllowClobber
-          Import-Module PSScriptAnalyzer
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -AllowClobber -RequiredVersion $env:PSANALYZER_VERSION
+          Import-Module PSScriptAnalyzer -RequiredVersion $env:PSANALYZER_VERSION
           Get-Module PSScriptAnalyzer | Format-Table Name, Version
 
       - name: Run PSScriptAnalyzer
         shell: pwsh
         run: |
-          $Results = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSScriptAnalyzerSettings.psd1
+          $Severity = @('Error')
+          if ('${{ inputs.strictness }}' -ne 'errors-only') { $Severity += 'Warning' }
+
+          $Target = if ('${{ inputs.targets }}' -eq 'Broom.ps1') { 'Broom.ps1' } else { '.' }
+          Write-Host "Цель: $Target; строгость: $($Severity -join ', ')"
+
+          $Results = Invoke-ScriptAnalyzer -Path $Target -Recurse -Severity $Severity -Settings ./PSScriptAnalyzerSettings.psd1
           if ($Results) {
             $Results | Select-Object ScriptName, Line, RuleName, Message | Format-Table -Wrap -AutoSize | Out-String -Width 220 | Write-Host
             Write-Host "::error::PSScriptAnalyzer: $($Results.Count) проблема(и)"
@@ -56,6 +93,7 @@ jobs:
   syntax:
     name: Разбор скриптов (${{ matrix.ps }})
     runs-on: windows-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +104,7 @@ jobs:
             label: Windows PowerShell 5.1
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Parse all .ps1 files
         shell: pwsh
