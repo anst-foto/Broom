@@ -2,3 +2,6 @@
 /Broom.iml
 /Broom.ipr
 /Broom.iws
+
+# Локальные секреты — не коммитить
+.env
