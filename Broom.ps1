@@ -1,6 +1,6 @@
 <#PSScriptInfo
 
-.VERSION 0.29.3_update_4
+.VERSION 0.29.4
 
 .GUID 1b158786-70ac-433f-b3f3-87b9e1baac75
 
@@ -14,19 +14,19 @@
 
 .PROJECTURI https://github.com/anst-foto/Broom
 
-.PROJECTURI https://github.com/ZiTLi/Broom
-
 .RELEASENOTES
-Паралельная ветка развития основаная на коде версии: 0.29.3 (Декабрь 2019)
-v0.29.3_update_1:  Добавление очистки Cent Browser
-v0.29.3_update_2:  Добавил пару временных папок и логи 
+v0.29.4:  Коды возврата, проверка прав администратора, обработка ошибок без потери
+          информации, очистка Корзины через Clear-RecycleBin, локальные диски через CIM,
+          актуальные пути кэшей браузеров, единый разбор списка пользователей.
+v0.29.3_update_4:  Добавление очистки браузеров Edge, Edge SxS. Очистка логов Windows (удалено в 0.29.4).
 v0.29.3_update_3:  Добавление очистки vivaldi
-v0.29.3_update_4:  Добавление очистки браузеров Edge, Edge SxS. Очистка логов Windows. 
+v0.29.3_update_2:  Добавил пару временных папок и логи
+v0.29.3_update_1:  Добавление очистки Cent Browser
 
     Основной код:
 v0.29.3:  Добавление функций вывода сообщений
 v0.28.1:  Удаление внешнего модуля (Broom_Module.psm1), корректировка меню
-v0.27.1:  Добавление очистки папки "Загрузки"
+v0.27.1:  Добавление очистки папки "Загрузки" (удалено в 0.29.4)
 v0.26.1:  Изменения в очистке кэша браузеров
 v0.25.1:  Отказ от логгирования
 v0.25:    Добавление обработки ошибок (Try/Catch/Finally)
@@ -58,606 +58,245 @@ v0.1:     Создание скрипта
 #>
 
 <#
-.DESCRIPTION 
- Очистка кэша и Корзины, удаление временных файлов 
+.DESCRIPTION
+ Очистка кэша браузеров и Корзины, удаление временных файлов.
+ Запуск от имени администратора. Для сухого прогона: -WhatIf.
 #>
+
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [ValidateSet(1, 2, 3)]
+    [int]$Mode,
+    [string]$LogPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Broom\broom.log')
+)
+
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+$script:ErrorLog = [System.Collections.Generic.List[string]]::new()
+$script:DeleteCount = 0
+$script:ExitCode = 0
+
+Function Write-LogLine {
+    param([string]$Message)
+    $script:ErrorLog.Add($Message)
+    Write-Verbose $Message
+    if ($LogPath) {
+        $Dir = Split-Path -Path $LogPath -Parent
+        if ($Dir -and -not (Test-Path -LiteralPath $Dir)) {
+            New-Item -Path $Dir -ItemType Directory -Force | Out-Null
+        }
+        Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Message" -Encoding UTF8
+    }
+}
+
+Function Remove-Target {
+    param([Parameter(Mandatory)][string]$Path)
+    $Items = @(Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
+    foreach ($Item in $Items) {
+        if ($PSCmdlet.ShouldProcess($Item.FullName, 'Delete')) {
+            try {
+                Remove-Item -LiteralPath $Item.FullName -Recurse -Force -ErrorAction Stop
+                $script:DeleteCount++
+            }
+            catch {
+                Write-LogLine "$($Item.FullName): $($_.Exception.Message)"
+            }
+        }
+    }
+}
+
+Function Get-BrowserCacheRules {
+    $Local = 'AppData\Local'
+    $Roaming = 'AppData\Roaming'
+    $UserData = 'User Data\Default'
+    $CacheSub = @('Cache\Cache_Data\*', 'Code Cache\*', 'GPUCache\*', 'Service Worker\CacheStorage\*', 'ShaderCache\*')
+    $Rules = [ordered]@{}
+
+    foreach ($Profile in @('Microsoft\Edge', 'Microsoft\Edge SxS')) {
+        $Rules["Microsoft Edge ($Profile)"] = @($CacheSub | ForEach-Object { "$Local\$Profile\$UserData\$_" })
+    }
+    $Rules['Cent Browser'] = @($CacheSub | ForEach-Object { "$Local\CentBrowser\$UserData\$_" })
+    $Rules['Vivaldi'] = @($CacheSub | ForEach-Object { "$Local\Vivaldi\$UserData\$_" })
+    $Rules['Google Chrome'] = @($CacheSub | ForEach-Object { "$Local\Google\Chrome\$UserData\$_" })
+    $Rules['Chromium'] = @($CacheSub | ForEach-Object { "$Local\Chromium\$UserData\$_" })
+    $Rules['Яндекс.Браузер'] = @($CacheSub | ForEach-Object { "$Local\Yandex\YandexBrowser\$UserData\$_" })
+    $Rules['Opera'] = @(
+        "$Local\Opera Software\Opera Stable\Cache\*",
+        "$Local\Opera Software\Opera Stable\Code Cache\*",
+        "$Roaming\Opera Software\Opera Stable\GPUCache\*"
+    )
+    $Rules['Mozilla Firefox'] = @(
+        "$Local\Mozilla\Firefox\Profiles\*\cache2\entries\*",
+        "$Local\Mozilla\Firefox\Profiles\*\startupCache\*",
+        "$Local\Mozilla\Firefox\Profiles\*\thumbnails\*",
+        "$Roaming\Mozilla\Firefox\Profiles\*\datareporting\archived\*"
+    )
+    $Rules['Internet Explorer'] = @(
+        "$Local\Microsoft\Windows\INetCache\*",
+        "$Local\Microsoft\Windows\WebCache\*",
+        "$Local\Microsoft\Windows\WER\*"
+    )
+    return $Rules
+}
+
+Function Get-ProfileNames {
+    $Profiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction SilentlyContinue |
+        Where-Object { $_.Special -eq $false -and $_.LocalPath } |
+        ForEach-Object { Split-Path -Path ($_.LocalPath -replace '\\', '\') -Leaf })
+    if (-not $Profiles) { $Profiles = @($env:USERNAME) }
+    return $Profiles
+}
+
+Function Invoke-BrowserCleanup {
+    param([string[]]$Skip)
+    foreach ($Name in (Get-BrowserCacheRules).Keys) {
+        if ($Skip -contains $Name) { continue }
+        Show-Log_Browser -Title $Name
+        foreach ($Profile in Get-ProfileNames) {
+            foreach ($Relative in (Get-BrowserCacheRules)[$Name]) {
+                $UserRoot = Join-Path 'C:\Users' $Profile
+                $Absolute = Join-Path $UserRoot $Relative
+                if (Test-Path -LiteralPath (Split-Path -Path $Absolute -Parent) -ErrorAction SilentlyContinue) {
+                    Remove-Target -Path $Absolute
+                }
+            }
+        }
+    }
+}
+
+Function Invoke-TempCleanup {
+    Show-Log_RecycleBin_Temp
+    $Drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction SilentlyContinue)
+    foreach ($Drive in $Drives) {
+        if ($PSCmdlet.ShouldProcess("$($Drive.DeviceID) Корзина", 'Очистить')) {
+            try {
+                Clear-RecycleBin -DriveLetter $Drive.DeviceID.Substring(0, 1) -Force -ErrorAction Stop
+            }
+            catch {
+                Write-LogLine "Корзина $($Drive.DeviceID): $($_.Exception.Message)"
+            }
+        }
+    }
+
+    Remove-Target -Path "$env:SystemRoot\Temp\*"
+    if (Test-Path -LiteralPath 'C:\Temp' -PathType Container) {
+        Remove-Target -Path 'C:\Temp\*'
+    }
+
+    foreach ($Profile in Get-ProfileNames) {
+        $UserRoot = Join-Path 'C:\Users' $Profile
+        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*')
+        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*')
+    }
+}
 
 Function Show-About {
     Write-Host -ForegroundColor Yellow "*******************************************************"
-    Write-Host -ForegroundColor Yellow "Broom (Метла)"
+    Write-Host -ForegroundColor Yellow "Broom (Метла) 0.29.4"
     Write-Host -ForegroundColor Yellow "Очистка кэша и Корзины, удаление временных файлов"
     Write-Host -ForegroundColor Yellow "(c) update by Vlodko Dmitry (ZiTLi). 2020"
     Write-Host -ForegroundColor Yellow "(c) Starinin Andrey (AnSt). 2017"
     Write-Host -ForegroundColor Yellow "(c) Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг'. 2017"
     Write-Host -ForegroundColor Yellow "MIT License"
-    Write-Host -ForegroundColor Yellow "Версия: 0.29.3 (Декабрь 2019)"
-    Write-Host -ForegroundColor Yellow "Версия: update 4 (март 2020)"
-    ""
-    Write-Host -ForegroundColor Gray "GitHub original - https://github.com/anst-foto/Broom"
-    Write-Host -ForegroundColor Gray "GitHub MOD - https://github.com/ZiTLi/Broom"
-    ""
-    Write-Host -ForegroundColor Gray "Gallery TechNet - https://gallery.technet.microsoft.com/PowerShell-f24f32cb"
+    Write-Host -ForegroundColor Gray ""
+    Write-Host -ForegroundColor Gray "GitHub - https://github.com/anst-foto/Broom"
     Write-Host -ForegroundColor Gray "PowerShellGallery - https://www.powershellgallery.com/packages/Broom"
-    ""
-    Write-Host -ForegroundColor Gray "***"
-    Write-Host -ForegroundColor Gray "Основано на коде - https://github.com/lemtek/Powershell"
-    Write-Host -ForegroundColor Gray "By Lee Bhogal, Paradise Computing Ltd - June 2014"
-    Write-Host -ForegroundColor Gray "***"
-    ""
-    Write-Host -ForegroundColor Gray "PS2EXE-GUI - https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5"
-    Write-Host -ForegroundColor Gray "License: MS-LPL"
-
-    Write-Host -ForegroundColor Gray "PS2EXE-GUI v0.5.0.6 by Ingo Karstein, reworked and GUI support by Markus Scholtes
-  Overworking of the great script of Igor Karstein with GUI support by Markus Scholtes.
-  The GUI output and input is activated with one switch, real windows executables are generated."
-    ""
+    Write-Host -ForegroundColor Gray "Основано на коде - https://github.com/lemtek/Powershell (Lee Bhogal, Paradise Computing Ltd, 2014)"
+    Write-Host -ForegroundColor Gray "PS2EXE-GUI v0.5.0.20 by Ingo Karstein, reworked and GUI support by Markus Scholtes (MS-PL)"
+    Write-Host -ForegroundColor Gray "Журнал ошибок: $LogPath"
     Write-Host -ForegroundColor Yellow "*******************************************************"
-    ""
-    Write-Host -ForegroundColor Gray "*******************************************************"
-    ""
-    Write-Host -ForegroundColor Gray "MIT License
-
-  Copyright (c) 2017 Starinin Andrey, Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг'
-
-  Permission is hereby granted, free of charge, to any person obtaining a copy
-  of this software and associated documentation files (the `'Software`'), to deal
-  in the Software without restriction, including without limitation the rights
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-  copies of the Software, and to permit persons to whom the Software is
-  furnished to do so, subject to the following conditions:
-
-  The above copyright notice and this permission notice shall be included in all
-  copies or substantial portions of the Software.
-
-  THE SOFTWARE IS PROVIDED `'AS IS`', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-  SOFTWARE."
-    ""
-    Write-Host -ForegroundColor Gray "*******************************************************"
-    ""
-
-    Write-Host -ForegroundColor Green "Изменения:
-    Паралельная ветка развития основаная на коде версии: 0.29.3 (Декабрь 2019)
-v0.29.3_update_1:  Добавление очистки Cent Browser
-v0.29.3_update_2:  Добавил пару временных папок и логи 
-v0.29.3_update_3:  Добавление очистки vivaldi
-v0.29.3_update_4:  Добавление очистки браузеров Edge, Edge SxS. Очистка логов Windows. 
-
-    Основной код:
-v0.29.3: Добавление функций вывода сообщений
-v0.28.1: Удаление внешнего модуля (Broom_Module.psm1), корректировка меню
-v0.27.1: Добавление очистки папки Загрузки
-v0.26.1: Изменения в очистке кэша браузеров
-v0.25.1: Отказ от логгирования
-v0.25:   Добавление обработки ошибок (Try/Catch/Finally)
-v0.24:   Добавление выбора способа вывода информации: на экран или в файл
-v0.23:   Отказ от модульной структуры (из-за проблем с запуском EXE-файла)
-v0.22:   Изменение выводимой информации
-v0.21:   Перенос функций во внешний модуль (Broom_Module.psm1)
-v0.20:   Отказ от alias cmdlet
-v0.19:   Изменение выводимой информации
-v0.18:   Добавлено логирование сообщений в файл
-v0.17:   Компиляция в EXE-файл PS2EXE-GUI v0.5.0.6 by Ingo Karstein, reworked and GUI support by Markus Scholtes
-v0.16:   Добавление PSScriptInfo
-v0.15:   Переработана выводимая информация для пользователя
-v0.14:   Переработка алгоритма удаления Корзины
-v0.13:   Переименование проекта, изменение иконки
-v0.12:   Добавление информации о лицензии (MIT License)
-v0.11:   Очистка Корзины на старых системах
-v0.10:   Добавление меню режимов очистки
-v0.9:    Добавление удаления файла со списком пользователей
-v0.8:    Переделана функция по очистке Корзины
-v0.7:    Добавлена очистка Яндекс.Браузер, Opera
-v0.6:    Предупреждение о закрытие браузеров
-v0.5:    Использование функций
-v0.4:    Очистка Корзины на старых системах
-v0.3:    Ожидание нажатия пользователя
-v0.2:    Очистка временных файлов пользователя
-v0.1:    Создание скрипта"
-    ""
-    Write-Host -ForegroundColor Yellow "*******************************************************"
-
 }
 
 Function Show-Warning {
     ""
     Write-Host -ForegroundColor Red "                    Закройте все браузеры!"
     ""
-Write-Host -ForegroundColor Red "Edge vs Edge SxS        Vivaldi              CentBrowser"
-Write-Host -ForegroundColor Red "Mozilla Firefox         Google Chrome        Chromium"
-Write-Host -ForegroundColor Red "Яндекс.Браузер          Opera                Internet Explorer"
+    Write-Host -ForegroundColor Red "Edge / Edge SxS   Vivaldi     Cent Browser"
+    Write-Host -ForegroundColor Red "Mozilla Firefox   Google Chrome   Chromium"
+    Write-Host -ForegroundColor Red "Яндекс.Браузер    Opera       Internet Explorer"
     ""
     Write-Host -ForegroundColor Gray "*******************************************************"
-
 }
 
 Function Show-End {
     ""
     Write-Host -ForegroundColor Red "*******************************************************"
-    ""
     Write-Host -ForegroundColor Red "Все задачи выполнены!"
-    ""
     Write-Host -ForegroundColor Red "*******************************************************"
     ""
 }
 
-Function Show-Log_Mozilla {
-    Write-Host -ForegroundColor Green "Очистка кэша Mozilla Firefox"
-    Write-Host -ForegroundColor Green "----------------------------"
+Function Show-Log_Browser {
+    param([string]$Title)
+    Write-Host -ForegroundColor Green "Очистка кэша $Title"
+    Write-Host -ForegroundColor Green ("-" * (14 + $Title.Length))
     ""
 }
-Function Show-Log_Chrome {
-    Write-Host -ForegroundColor Green "Очистка кэша Google Chrome"
-    Write-Host -ForegroundColor Green "--------------------------"
-    ""
-}
-Function Show-Log_Chromium {
-    Write-Host -ForegroundColor Green "Очистка кэша Chromium"
-    Write-Host -ForegroundColor Green "---------------------"
-    ""
-}
-Function Show-Log_Yandex {
-    Write-Host -ForegroundColor Green "Очистка кэша Яндекс.Браузер"
-    Write-Host -ForegroundColor Green "---------------------------"
-    ""
-}
-Function Show-Log_Opera {
-    Write-Host -ForegroundColor Green "Очистка кэша Opera"
-    Write-Host -ForegroundColor Green "------------------"
-    ""
-}
-Function Show-Log_IE {
-    Write-Host -ForegroundColor Green "Очистка кэша Internet Explorer"
-    Write-Host -ForegroundColor Green "------------------------------"
-    ""
-}
-Function Show-Log_RecileBin_Temp {
+
+Function Show-Log_RecycleBin_Temp {
     Write-Host -ForegroundColor Green "Очистка Корзины и удаление временных файлов"
     Write-Host -ForegroundColor Green "-------------------------------------------"
     ""
 }
-Function Show-ClearFull {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________________________"
-    ""
-}
-Function Show-ClearRecycleBinTemp {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке Корзины и удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________"
-    ""
-}
+
 Function Show-ClearBrowser {
     Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров..."
     Write-Host -ForegroundColor DarkGreen "_______________________________________________"
     ""
 }
-#######################################################
-Function Show-Log_Edge {
-    Write-Host -ForegroundColor Green "Очистка кэша Edge"
-    Write-Host -ForegroundColor Green "----------------------------"
+
+Function Show-ClearFull {
+    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов..."
+    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________________________"
     ""
 }
-Function Show-Log_Vivaldi {
-    Write-Host -ForegroundColor Green "Очистка кэша Vivaldi"
-    Write-Host -ForegroundColor Green "----------------------------"
-    ""
-}
-Function Show-Log_CentBrowser {
-    Write-Host -ForegroundColor Green "Очистка кэша Cent Browser"
-    Write-Host -ForegroundColor Green "----------------------------"
-    ""
-}
-Function Show-Log_Fix_Browser {
-    Write-Host -ForegroundColor Green "Очистка кэша новых правил браузера (тест)"
-    Write-Host -ForegroundColor Green "----------------------------"
-    ""
-}
-# Microsoft Edge
-Function Clear_Edge ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-    # Update 4 new 
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\Default\Media Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\Default\Storage\ext\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\Default\Service Worker\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge\User Data\ShaderCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\Default\Media Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\Default\Storage\ext\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\Default\Service Worker\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Edge SxS\User Data\ShaderCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-    # update 4 old 
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\MicrosoftEdge\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!001\MicrosoftEdge\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!002\MicrosoftEdge\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!006\MicrosoftEdge\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!121\MicrosoftEdge\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!001\MicrosoftEdge\User\Default\AppCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!002\MicrosoftEdge\User\Default\AppCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\#!121\MicrosoftEdge\User\Default\AppCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Packages\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\AC\Temp|RECURSE\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
 
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Edge"
-            }
-        }
-}
-
-# Vivaldi
-Function Clear_Vivaldi ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Code Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Pepper Data\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Application Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Cookies" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Vivaldi\User Data\Default\Cookies-Journal" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-              }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Vivaldi"
-            }
-        }
-}
-
-# CentBrowser
-Function Clear_CentBrowser ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Code Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Pepper Data\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Application Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Cookies" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\CentBrowser\User Data\Default\Cookies-Journal" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-            }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша CentBrowser"
-            }
-        }
-}
-
-# Mozilla Firefox
-Function Clear_Mozilla ($a) {    
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\OfflineCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\cache2\entries\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\thumbnails\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\cookies.sqlite" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\webappsstore.sqlite" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\chromeappsstore.sqlite" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\Crash Reports\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Mozilla\Firefox\Profiles\*.default\weave\logs\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Firefox\Profiles\*.default\startupCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Mozilla\Firefox\Profiles\*.default\datareporting\archived\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Firefox"
-            }
-            
-        }
-}
-
-# Google Chrome
-Function Clear_Chrome ($a) {    
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Cache2\entries\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Cookies" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Media Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Cookies-Journal\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\ChromeDWriteFontCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Chrome"
-            }
-        }
-}
-
-# Chromium
-Function Clear_Chromium ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Media Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Pepper Data\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Application Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Cookies" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Chromium\User Data\Default\Cookies-Journal" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-            }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Chromium"
-            }
-        }
-}
-
-# Yandex
-Function Clear_Yandex ($a) {    
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try{
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Media Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Pepper Data\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Application Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Cookies" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Yandex\YandexBrowser\User Data\Default\Cookies-Journal" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-            }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Yandex"
-            }
-        }
-}
-
-# Opera
-Function Clear_Opera ($a) {    
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Opera Software\Opera Stable\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша Opera"
-            }
-        }
-}
-
-# Internet Explorer
-Function Clear_IE ($a) {    
-    Import-CSV -Path $a | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\Temporary Internet Files\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\WER\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\INetCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\WebCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кеша IE"
-            }
-        }
-}
-
-# Clear RecileBin & Temp
-Function Clear_RecileBin_Temp ($a) {    
-    #Очистка Корзины на всех дисках
-    Try {
-        $Drives = Get-PSDrive -PSProvider FileSystem
-        }
-    Catch {
-            Write-Error "ОШИБКА подключения к дискам"
-        }
-    ForEach ($Drive in $Drives)
-    {
-        Try {
-            $Path_RecicleBin = "$Drive" + ':\$Recycle.Bin'
-        Remove-Item -Path $Path_RecicleBin -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-            }
-        Catch {
-            Write-Error "ОШИБКА удаления Recycle.Bin"
-            }
-    }
-    
-    #Удаление temp-файлов
-    Try {
-        Remove-Item -Path "C:\Windows\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-    Catch {
-            Write-Error "ОШИБКА удаления Temp1"
-        }
-    Import-Csv -Path $a | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\AppCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-            }
-        Catch {
-            Write-Error "ОШИБКА удаления Temp2"
-            }
+Function Show-Summary {
+    Write-Host -ForegroundColor Gray "Удалено объектов: $script:DeleteCount"
+    $Count = $script:ErrorLog.Count
+    if ($Count -gt 0) {
+        Write-Host -ForegroundColor DarkYellow "Не удалось удалить объектов: $Count"
+        $script:ErrorLog | Select-Object -First 20 | ForEach-Object { Write-Host -ForegroundColor DarkGray "  $_" }
+        if ($Count -gt 20) { Write-Host -ForegroundColor DarkGray "  ... ещё $($Count - 20)" }
+        if ($LogPath) { Write-Host -ForegroundColor DarkGray "Подробности: $LogPath" }
     }
 }
 
-################################################################
-# New update by ZiTLi
-Function Fix_Browser ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-    # Opera
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Opera Software\Opera Stable\GPUCache*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Opera Software\Opera Stable\ShaderCache*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Opera Software\Opera Stable\Jump List Icons*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Roaming\Opera Software\Opera Stable\Jump List IconsOld\Jump List Icons*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Crome - Cache
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\GPUCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Storage\ext\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Service Worker\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\ShaderCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Crome - History
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\History\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Archived History\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Visited Links\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Cookies\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose 
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Web Data\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Current Session\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        #Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Google\Chrome\User Data\Default\Last Session\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # WaterFox
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Waterfox\Profiles\*.default\cache2\entries\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Waterfox\Profiles\*.default\jumpListCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Mozilla\Waterfox\Profiles\*.default\thumbnails\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления кэш Browser"
-            }
-        }
-}
-
-# New update by ZiTLi
-# ClearBrowser
 Function ClearBrowser {
     Show-ClearBrowser
-
-    $Path = "C:\users\$env:USERNAME\users.csv"
-
-    Get-ChildItem C:\Users | Select-Object Name | Export-Csv -Path $Path -NoTypeInformation
-    $List = Test-Path $Path
-    ""
-    #*******************************************************
-    ""
-    If ($List) {
-    # Browser
-    Show-Log_Fix_Browser
-    Fix_Browser ($Path)
-
-    # Edge
-    Show-Log_Edge
-    Clear_Edge ($Path)
-
-    # Vivaldi
-    Show-Log_Vivaldi
-    Clear_Vivaldi ($Path)
-
-    # Cent Browser
-    Show-Log_CentBrowser
-    Clear_CentBrowser ($Path)
-
-    # Mozilla Firefox
-    Show-Log_Mozilla
-    Clear_Mozilla ($Path)
-
-    # Google Chrome
-    Show-Log_Chrome
-    Clear_Chrome ($Path)
-
-    # Chromium
-    Show-Log_Chromium
-    Clear_Chromium ($Path)
-
-    # Yandex
-    Show-Log_Yandex
-    Clear_Yandex ($Path)
-
-    # Opera
-    Show-Log_Opera
-    Clear_Opera ($Path)
-
-        # Internet Explorer
-    Show-Log_IE
-    Clear_IE ($Path)
-
-        Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
-
-    } Else {
-            Write-Error "Ошибка!"
-        Exit
-    }
+    Invoke-BrowserCleanup
+    Show-Summary
 }
 
-# ClearRecileBinTemp
 Function ClearRecycleBinTemp {
     Show-ClearRecycleBinTemp
-
-    $Path = "C:\users\$env:USERNAME\users.csv"
-    Get-ChildItem C:\Users | Select-Object Name | Export-Csv -Path $Path -NoTypeInformation
-    $List = Test-Path $Path
-    ""
-    #*******************************************************
-    ""
-
-    If ($List) {
-    # RecileBin & Temp
-    Show-Log_RecileBin_Temp
-        Clear_RecileBin_Temp ($Path)
-        Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
-    } Else {
-            Write-Error "Ошибка!"
-        Exit
-    }
+    Invoke-TempCleanup
+    Show-Summary
 }
 
-# ClearFull
 Function ClearFull {
     Show-ClearFull
-
-    $Path = "C:\users\$env:USERNAME\users.csv"
-    Get-ChildItem C:\Users | Select-Object Name | Export-Csv -Path $Path -NoTypeInformation
-    $List = Test-Path $Path
-    ""
-    If ($List) {
-    ""
-    # Browser
-    Show-Log_Fix_Browser
-    Fix_Browser ($Path)
-
-    # Edge 
-    Show-Log_Edge
-        Clear_Edge ($Path)
-
-    # Vivaldi
-    Show-Log_Vivaldi
-    Clear_Vivaldi ($Path)
-
-    # Cent Browser
-    Show-Log_CentBrowser
-    Clear_CentBrowser ($Path)
-
-    # Mozilla Firefox
-    Show-Log_Mozilla
-    Clear_Mozilla ($Path)
-
-    # Google Chrome 
-    Show-Log_Chrome
-    Clear_Chrome ($Path)
-
-    # Chromium
-    Show-Log_Chromium
-    Clear_Chromium ($Path)
-
-    # Yandex
-    Show-Log_Yandex
-    Clear_Yandex ($Path)
-
-    # Opera
-    Show-Log_Opera
-    Clear_Opera ($Path)
-
-    # Internet Explorer
-    Show-Log_IE
-    Clear_IE ($Path)
-
-    # RecileBin & Temp
-    Show-Log_RecileBin_Temp
-    Clear_RecileBin_Temp ($Path)
-
-        Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
-    } Else {
-            Write-Error "Ошибка!"
-        Exit
-    }
+    Invoke-BrowserCleanup
+    Invoke-TempCleanup
+    Show-Summary
 }
 
-# Choise
-Function Show-Choise_Screen {
+Function Show-ClearRecycleBinTemp {
+    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке Корзины и удалению временных файлов..."
+    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________"
+    ""
+}
+
+Function Show-Choice_Screen {
     ""
     Write-Host -ForegroundColor Yellow "Выберите режим очистки:"
     Write-Host -ForegroundColor Yellow "1. Очистить только кэши браузеров"
-    Write-Host -ForegroundColor Yellow "2. Очитстить только Корзину и временные файлы (RecycleBin & Temp)"
-    Write-Host -ForegroundColor Yellow "3. Очитстить кэши браузеров и Корзину с временными файлами (RecycleBin & Temp)"
+    Write-Host -ForegroundColor Yellow "2. Очистить только Корзину и временные файлы (RecycleBin & Temp)"
+    Write-Host -ForegroundColor Yellow "3. Очистить кэши браузеров и Корзину с временными файлами (RecycleBin & Temp)"
     Write-Host -ForegroundColor Yellow "4. Выход"
     ""
     Write-Host -ForegroundColor Gray "*******************************************************"
@@ -670,10 +309,14 @@ Function Show-Choise_Screen {
         3 { ClearFull }
         4 {
             Write-Host -ForegroundColor Red "Выход..."
-            Exit
+            return $false
         }
-        Default { Write-Host -ForegroundColor Red "Не правильно выбран режим" }
+        Default {
+            Write-Host -ForegroundColor Red "Не правильно выбран режим"
+            return $false
+        }
     }
+    return $true
 }
 
 #########################
@@ -683,8 +326,22 @@ Clear-Host
 Show-About
 Show-Warning
 
-Show-Choise_Screen
+$DidWork = $false
 
-Show-End
+if ($Mode) {
+    switch ($Mode) {
+        1 { ClearBrowser; $DidWork = $true }
+        2 { ClearRecycleBinTemp; $DidWork = $true }
+        3 { ClearFull; $DidWork = $true }
+    }
+} else {
+    $DidWork = Show-Choice_Screen
+}
 
-Read-Host "Для выхода нажмите Enter"
+if ($DidWork) {
+    Show-End
+    if (-not $Mode) { Read-Host "Для выхода нажмите Enter" }
+}
+
+if ($script:ErrorLog.Count -gt 0) { exit 2 }
+exit 0
