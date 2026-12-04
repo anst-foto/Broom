@@ -220,20 +220,9 @@ Function Show-Log_RecileBin_Temp {
     Write-Host -ForegroundColor Green "-------------------------------------------"
     ""
 }
-Function Show-Log_Download {
-    Write-Host -ForegroundColor Green "Очистка папки Загрузки (Downloads)"
-    Write-Host -ForegroundColor Green "-------------------------------------------"
-    ""
-}
-
 Function Show-ClearFull {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов  и папки Загрузки..."
+    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов..."
     Write-Host -ForegroundColor DarkGreen "____________________________________________________________________________________"
-    ""
-}
-Function Show-ClearDownloads {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке папки Загрузки (Downloads)..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________"
     ""
 }
 Function Show-ClearRecycleBinTemp {
@@ -247,11 +236,6 @@ Function Show-ClearBrowser {
     ""
 }
 #######################################################
-Function Show-ClearZiTLi {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша Windows"
-    Write-Host -ForegroundColor DarkGreen "_______________________________________________"
-    ""
-}
 Function Show-Log_Edge {
     Write-Host -ForegroundColor Green "Очистка кэша Edge"
     Write-Host -ForegroundColor Green "----------------------------"
@@ -272,12 +256,6 @@ Function Show-Log_Fix_Browser {
     Write-Host -ForegroundColor Green "----------------------------"
     ""
 }
-Function Show-Log_Clear_Logs {
-    Write-Host -ForegroundColor Green "Очистка кэша Windows - Выполнена"
-    Write-Host -ForegroundColor Green "----------------------------"
-    ""
-}
-
 # Microsoft Edge
 Function Clear_Edge ($a) {
     Import-CSV -Path $a -Header Name | ForEach-Object {
@@ -491,18 +469,6 @@ Function Clear_RecileBin_Temp ($a) {
     }
 }
 
-# Downloads
-Function Clear_Download ($a) {
-    Import-CSV -Path $a | ForEach-Object {
-        Try {
-        Remove-Item -Path "C:\Users\$($_.Name)\Downloads\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления файлов из папки Загрузка"
-        }
-    }
-}
-
 ################################################################
 # New update by ZiTLi
 Function Fix_Browser ($a) {
@@ -542,53 +508,6 @@ Function Fix_Browser ($a) {
 }
 
 # New update by ZiTLi
-Function Clear_logs ($a) {
-    Import-CSV -Path $a -Header Name | ForEach-Object {
-        Try {
-    # Windows Defender
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Network Inspection System\Support\*.log" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\History\CacheManager\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\History\ReportLatency\Latency\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\History\Service\*.log" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\MetaStore\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Support\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\History\Results\Quick\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\Microsoft\Windows Defender\Scans\History\Results\Resource\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Windows Error Reporting
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\PCHealth\ErrorRep\QSignoff\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\pchealth\ERRORREP\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\pchealth\helpctr\DataColl\*.xml" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\pchealth\helpctr\OfflineCache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\System32\config\systemprofile\AppData\Local\CrashDumps\*.dmp" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\System32\config\systemprofile\Local Settings\Application Data\CrashDumps\*.dmp" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\SysWOW64\config\systemprofile\AppData\Local\CrashDumps\*.dmp" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\SysWOW64\config\systemprofile\Local Settings\Application Data\CrashDumps\*.dmp" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows\WER\ReportQueue\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Windows Installer Cache
-        Remove-Item -Path "C:\WindowsInstaller\$PatchCache$\Managed\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Windows Logs
-        Remove-Item -Path "C:\Windows\Logs\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\ProgramData\NVIDIA Corporation\GeForce Experience\Logs\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\System32\sru\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\DISM\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-        Remove-Item -Path "C:\Windows\APPLOG\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Windows Remote Desktop Cache
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Terminal Server Client\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-    # Windows Sidebar 
-        Remove-Item -Path "C:\Users\$($_.Name)\AppData\Local\Microsoft\Windows Sidebar\Cache\*" -Recurse -Force -ErrorAction SilentlyContinue -Verbose
-
-        }
-        Catch {
-            Write-Error "ОШИБКА удаления Logs"
-            }
-        }
-}
-
 # ClearBrowser
 Function ClearBrowser {
     Show-ClearBrowser
@@ -607,7 +526,7 @@ Function ClearBrowser {
 
     # Edge
     Show-Log_Edge
-    Clear_Vivaldi ($Path)
+    Clear_Edge ($Path)
 
     # Vivaldi
     Show-Log_Vivaldi
@@ -671,28 +590,6 @@ Function ClearRecycleBinTemp {
     }
 }
 
-# ClearDownloads
-Function ClearDownloads {
-    Show-ClearDownloads
-
-    $Path = "C:\users\$env:USERNAME\users.csv"
-    Get-ChildItem C:\Users | Select-Object Name | Export-Csv -Path $Path -NoTypeInformation
-    $List = Test-Path $Path
-    ""
-    #*******************************************************
-    ""
-
-    If ($List) {
-    # Downloads
-    Show-Log_Download
-        Clear_Download ($Path)
-        Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
-    } Else {
-            Write-Error "Ошибка!"
-        Exit
-    }
-}
-
 # ClearFull
 Function ClearFull {
     Show-ClearFull
@@ -709,7 +606,7 @@ Function ClearFull {
 
     # Edge 
     Show-Log_Edge
-        Clear_Vivaldi ($Path)
+        Clear_Edge ($Path)
 
     # Vivaldi
     Show-Log_Vivaldi
@@ -747,10 +644,6 @@ Function ClearFull {
     Show-Log_RecileBin_Temp
     Clear_RecileBin_Temp ($Path)
 
-    # Downloads
-    Show-Log_Download
-    Clear_Download ($Path)
-
         Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
     } Else {
             Write-Error "Ошибка!"
@@ -758,37 +651,14 @@ Function ClearFull {
     }
 }
 
-# Clear ZiTLi New update  TEST
-Function ClearZiTLi {
-    Show-ClearZiTLi
-
-    $Path = "C:\users\$env:USERNAME\users.csv"
-    Get-ChildItem C:\Users | Select-Object Name | Export-Csv -Path $Path -NoTypeInformation
-    $List = Test-Path $Path
-    ""
-    If ($List) {
-        ""
-
-    # Logs
-    Show-Log_Clear_Logs
-    Clear_Logs ($Path)
-
-        Remove-Item -Path $Path -Recurse -Force -ErrorAction SilentlyContinue -Verbose # удаление файла со списком пользователей
-    } Else {
-            Write-Error "Ошибка!"
-        Exit
-    }
-}
 # Choise
 Function Show-Choise_Screen {
     ""
     Write-Host -ForegroundColor Yellow "Выберите режим очистки:"
     Write-Host -ForegroundColor Yellow "1. Очистить только кэши браузеров"
     Write-Host -ForegroundColor Yellow "2. Очитстить только Корзину и временные файлы (RecycleBin & Temp)"
-    Write-Host -ForegroundColor Yellow "3. Очитстить только папку Загрузки (Downloads)"
-    Write-Host -ForegroundColor Yellow "4. Очитстить кэши браузеров и Корзину с временными файлами (RecycleBin & Temp) и папкой Загрузки"
-    Write-Host -ForegroundColor Yellow "5. Разный кэш, логи, и остальной безполезный мусор"
-    Write-Host -ForegroundColor Yellow "6. Выход"
+    Write-Host -ForegroundColor Yellow "3. Очитстить кэши браузеров и Корзину с временными файлами (RecycleBin & Temp)"
+    Write-Host -ForegroundColor Yellow "4. Выход"
     ""
     Write-Host -ForegroundColor Gray "*******************************************************"
     ""
@@ -797,10 +667,8 @@ Function Show-Choise_Screen {
     {
         1 { ClearBrowser }
         2 { ClearRecycleBinTemp }
-        3 { ClearDownloads }
-        4 { ClearFull }
-        5 { ClearZiTLi }
-        6 {
+        3 { ClearFull }
+        4 {
             Write-Host -ForegroundColor Red "Выход..."
             Exit
         }
