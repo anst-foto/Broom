@@ -93,6 +93,33 @@ Install-Module ps2exe -Scope CurrentUser
 * Графическая оболочка: [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE) v1.0.1.3, License: MIT
 * Первоначальный скрипт — Ingo Karstein
 
+## Ветвление \(Git Flow\)
+
+Репозиторий ведётся по модели Git Flow, но без внешних инструментов — только обычные команды git:
+
+* `master` — только релизы, каждая версия помечается тегом `V<версия>` \(например `V0.29.4`\)
+* `develop` — интеграция, сюда сливается готовая работа
+* `feature/<название>` — от `develop`, сливается обратно в `develop` через `--no-ff`
+* `release/<версия>` — от `develop`, перед выпуском: правки версии, затем `--no-ff` в `master` + тег + `--no-ff` в `develop`
+* `hotfix/<название>` — от `master`, после исправления: `--no-ff` в `master` + тег + `--no-ff` в `develop`
+
+```powershell
+# новая функциональность
+git switch -c feature/имя develop
+# ... коммиты ...
+git switch develop && git merge --no-ff feature/имя
+
+# выпуск версии
+git switch -c release/0.29.4 develop
+git switch master && git merge --no-ff release/0.29.4 && git tag -a V0.29.4 -m "Broom 0.29.4"
+git switch develop && git merge --no-ff release/0.29.4
+
+# срочное исправление
+git switch -c hotfix/имя master
+git switch master && git merge --no-ff hotfix/имя && git tag -a V0.29.5 -m "Broom 0.29.5"
+git switch develop && git merge --no-ff hotfix/имя
+```
+
 ## Последние правки (2026)
 
 * **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
