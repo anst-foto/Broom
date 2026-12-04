@@ -3,7 +3,6 @@
 [![CodeFactor](https://www.codefactor.io/repository/github/anst-foto/broom/badge/master)](https://www.codefactor.io/repository/github/anst-foto/broom/overview/master)
 
 [![GitHub: Broom](https://img.shields.io/badge/GitHub-Broom-orange.svg)](https://github.com/anst-foto/Broom)  
-[![Gallery TechNet: Broom](https://img.shields.io/badge/Gallery%20TechNet-Broom-orange.svg)](https://gallery.technet.microsoft.com/PowerShell-f24f32cb)  
 [![PowerShell Gallery: Broom](https://img.shields.io/badge/PowerShell%20Gallery-Broom-orange.svg)](https://www.powershellgallery.com/packages/Broom)
 
 # Broom \(Метла\)
@@ -17,7 +16,7 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * **© Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг', 2017**
 * [**MIT License**](/LICENSE)
 * **Версия: 0.29.4 \(декабрь 2026\)**
-* [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
+* [**GitHub**](https://github.com/anst-foto/Broom) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
 * **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) (v1.0.18, Markus Scholtes) из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
 * **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
@@ -56,15 +55,48 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 ## Установка:
 
 Установка не требуется  
-1. Скачавайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен только PS-скрипт, EXE собирается командой `.\ConvertPS2EXE.ps1`_  
+1. Скачивайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен только PS-скрипт, EXE собирается командой `.\ConvertPS2EXE.ps1`_  
 2. Сохраняете скрипт из PowerShell Gallery - `Save-Script -Name Broom -Path <path>`. _Доступен только PS-скрипт_
 3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _EXE-файл публикуется как артефакт релиза_
+
+## Безопасность запуска
+
+* Скрипт **безвозвратно** удаляет файлы кэша и содержимое Корзины, работает с профилями всех пользователей.
+* Перед первым запуском сделайте резервную копию и прогоните вхолостую: `.\Broom.ps1 -Mode 1 -WhatIf` — покажет, что было бы удалено.
+* Массовое удаление в профилях может быть заблокировано антивирусом или EDR; такие записи попадут в журнал ошибок.
+* Требуются права администратора \(`#Requires -RunAsAdministrator`\).
+
+## Параметры
+
+| Параметр | Назначение |
+|---|---|
+| `-Mode 1` | только кэши браузеров |
+| `-Mode 2` | только Корзина и временные файлы |
+| `-Mode 3` | полная очистка |
+| `-WhatIf` | сухой прогон без удаления |
+| `-LogPath <путь>` | куда писать журнал ошибок, по умолчанию `%LOCALAPPDATA%\Broom\broom.log` |
+
+Без `-Mode` скрипт показывает интерактивное меню.
+
+```powershell
+. \Broom.ps1 -Mode 1 -WhatIf
+. \Broom.ps1 -Mode 3 -LogPath C:\Logs\broom.log
+```
+
+## Журнал ошибок
+
+Неудачные удаления \(занятый файл, нет прав, путь занят антивирусом\) не прерывают работу: каждая неудача пишется в журнал и выводится в итоговой сводке.
+
+* По умолчанию: `%LOCALAPPDATA%\Broom\broom.log`
+* Формат: `ГГГГ-ММ-ДД ЧЧ:ММ:СС  <путь>: <причина>`
+* Отключить журнал: `-LogPath '`
+* Код возврата: `0` — без ошибок, `2` — были неудачи, `1` — не удалось получить список пользователей
 
 ## Меню:
 
 1. Очистить только кэши браузеров
-2. Очитстить только Корзину и временные файлы \(RecycleBin & Temp\)
-3. Очитстить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
+2. Очистить только Корзину и временные файлы \(RecycleBin & Temp\)
+3. Очистить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
 4. Выход
 
 Перед запуском закройте браузеры. Для очистки системных временных файлов и профилей других пользователей требуются права администратора.
