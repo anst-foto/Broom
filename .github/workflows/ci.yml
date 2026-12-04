@@ -69,7 +69,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Parse all .ps1 files
-        shell: ${{ matrix.ps }}
+        shell: pwsh
         run: |
           $Failed = $false
           Get-ChildItem -Path . -Filter '*.ps1' -Recurse | ForEach-Object {
@@ -87,7 +87,7 @@ jobs:
           if ($Failed) { exit 1 }
 
       - name: Check .VERSION is parseable
-        shell: ${{ matrix.ps }}
+        shell: pwsh
         run: |
           $Info = Test-ScriptFileInfo -Path ./Broom.ps1
           Write-Host "Версия: $($Info.Version)"
