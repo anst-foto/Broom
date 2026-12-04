@@ -32,7 +32,7 @@ jobs:
           - ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7 # v7.0.1
 
       - name: Install PSScriptAnalyzer
         shell: pwsh
@@ -66,7 +66,7 @@ jobs:
             label: Windows PowerShell 5.1
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7 # v7.0.1
 
       - name: Parse all .ps1 files
         shell: pwsh
