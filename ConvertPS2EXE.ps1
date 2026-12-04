@@ -64,4 +64,4 @@ if (-not (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
 }
 
 $Result = Get-Item -LiteralPath $OutputPath
-Write-Host ("Собрано: {0} ({1:N1} КБ), PS2EXE {2}" -f $Result.FullName, ($Result.Length / 1KB), $Version)
+Write-Output ("Собрано: {0} ({1:N1} КБ), PS2EXE {2}" -f $Result.FullName, ($Result.Length / 1KB), $Version)

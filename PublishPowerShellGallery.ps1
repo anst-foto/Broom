@@ -49,11 +49,11 @@ if (-not (Test-Path -LiteralPath $ScriptPath -PathType Leaf)) {
 }
 
 $Info = Test-ScriptFileInfo -Path $ScriptPath
-Write-Host "Скрипт: $ScriptPath"
-Write-Host "Версия: $($Info.Version)"
+Write-Output "Скрипт: $ScriptPath"
+Write-Output "Версия: $($Info.Version)"
 
 if ($CheckOnly) {
-    Write-Host "Проверка пройдена, публикация пропущена (-CheckOnly)."
+    Write-Output "Проверка пройдена, публикация пропущена (-CheckOnly)."
     return
 }
 

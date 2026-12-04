@@ -1,10 +1,7 @@
 ﻿@{
     Severity = @('Error', 'Warning')
 
-    ExcludeRules = @(
-        # Меню и отчёты — интерактивный консольный вывод по замыслу.
-        'PSAvoidUsingWriteHost'
-    )
+    ExcludeRules = @()
 
     Rules = @{
         PSUseCompatibleSyntax = @{
