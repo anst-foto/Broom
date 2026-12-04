@@ -1,0 +1,29 @@
+# Значения по умолчанию: текст, LF в индексе, CRLF в рабочем дереве.
+* text=auto eol=crlf
+
+# Скрипты и документы
+*.ps1    text eol=crlf
+*.psm1   text eol=crlf
+*.psd1   text eol=crlf
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+*.md     text eol=crlf
+*.txt    text eol=crlf
+*.config text eol=crlf
+*.example text eol=crlf
+
+# Конфигурация репозитория — LF
+.gitattributes text eol=lf
+.gitignore     text eol=lf
+.editorconfig  text eol=lf
+.env           text eol=lf
+.env.example   text eol=lf
+
+# Двоичные файлы — без преобразований и слияний
+*.ico  binary
+*.exe  binary
+*.dll  binary
+*.zip  binary
+
+# Сторонние файлы ps2exe-gui: UTF-16 и оригинальные переводы строк, не трогаем
+ps2exe-gui/Original/* -text
