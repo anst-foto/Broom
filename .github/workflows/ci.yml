@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - develop
+      - 'release/**'
+      - 'hotfix/**'
+  pull_request:
+    branches:
+      - develop
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyzer:
+    name: PSScriptAnalyzer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -AllowClobber
+          Import-Module PSScriptAnalyzer
+          Get-Module PSScriptAnalyzer | Format-Table Name, Version
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $Results = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSScriptAnalyzerSettings.psd1
+          if ($Results) {
+            $Results | Select-Object ScriptName, Line, RuleName, Message | Format-Table -Wrap -AutoSize | Out-String -Width 220 | Write-Host
+            Write-Host "::error::PSScriptAnalyzer: $($Results.Count) проблема(и)"
+            exit 1
+          }
+          Write-Host 'PSScriptAnalyzer: замечаний нет'
+
+  syntax:
+    name: Разбор скриптов (${{ matrix.ps }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ps: pwsh
+            label: PowerShell 7
+          - ps: powershell
+            label: Windows PowerShell 5.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse all .ps1 files
+        shell: ${{ matrix.ps }}
+        run: |
+          $Failed = $false
+          Get-ChildItem -Path . -Filter '*.ps1' -Recurse | ForEach-Object {
+            $Errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$Errors) | Out-Null
+            if ($Errors) {
+              $Failed = $true
+              Write-Host "::error file=$($_.FullName)::$($Errors[0].Message)"
+              $Errors | ForEach-Object { Write-Host ("  строка {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message) }
+            }
+            else {
+              Write-Host "OK: $($_.Name)"
+            }
+          }
+          if ($Failed) { exit 1 }
+
+      - name: Check .VERSION is parseable
+        shell: ${{ matrix.ps }}
+        run: |
+          $Info = Test-ScriptFileInfo -Path ./Broom.ps1
+          Write-Host "Версия: $($Info.Version)"

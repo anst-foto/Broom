@@ -120,6 +120,21 @@ git switch master && git merge --no-ff hotfix/имя && git tag -a V0.29.5 -m "B
 git switch develop && git merge --no-ff hotfix/имя
 ```
 
+## Проверки \(CI\)
+
+При пуше в `master`, `develop`, `release/**`, `hotfix/**` и при pull request в `develop`/`master` запускается GitHub Actions \(`.github/workflows/ci.yml`\):
+
+* **PSScriptAnalyzer** — на `windows-latest` и `ubuntu-latest`, правила и исключения заданы в `PSScriptAnalyzerSettings.psd1` \(ошибки и предупреждения = падение сборки\)
+* **Разбор скриптов** — все `.ps1` проверяются парсером в PowerShell 7 и Windows PowerShell 5.1
+* **Проверка версии** — `Test-ScriptFileInfo` для `Broom.ps1` \(`.VERSION` должен быть валидным `System.Version`\)
+
+Локально то же самое:
+
+```powershell
+Install-Module PSScriptAnalyzer -Scope CurrentUser
+Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSScriptAnalyzerSettings.psd1
+```
+
 ## Последние правки (2026)
 
 * **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
