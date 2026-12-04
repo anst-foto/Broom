@@ -58,9 +58,55 @@ v0.1:     Создание скрипта
 #>
 
 <#
-.DESCRIPTION
+.SYNOPSIS
  Очистка кэша браузеров и Корзины, удаление временных файлов.
- Запуск от имени администратора. Для сухого прогона: -WhatIf.
+
+.DESCRIPTION
+ Скрипт очищает кэши поддерживаемых браузеров у всех пользователей компьютера,
+ очищает Корзину Windows и удаляет временные файлы. Требуется запуск от имени администратора.
+ Неудачные удаления не прерывают работу: они попадают в журнал ошибок и итоговую сводку.
+
+.PARAMETER Mode
+ Режим очистки без интерактивного меню:
+ 1 — только кэши браузеров;
+ 2 — только Корзина и временные файлы;
+ 3 — полная очистка.
+ Если параметр не задан, показывается меню.
+
+.PARAMETER LogPath
+ Путь к журналу ошибок. По умолчанию %LOCALAPPDATA%\Broom\broom.log.
+ Пустая строка отключает запись журнала.
+
+.PARAMETER About
+ Показать сведения о программе, лицензии и первоисточниках и выйти.
+ Права администратора не требуются.
+
+.PARAMETER WhatIf
+ Сухой прогон: показывает, что было бы удалено, ничего не удаляя.
+
+.EXAMPLE
+ .\Broom.ps1 -Mode 1 -WhatIf
+ Показать, какие файлы кэша браузеров будут удалены, без удаления.
+
+.EXAMPLE
+ .\Broom.ps1 -Mode 3 -LogPath C:\Logs\broom.log
+ Полная очистка с записью неудач в отдельный журнал.
+
+.EXAMPLE
+ .\Broom.ps1 -About
+ Показать сведения о программе, лицензии и первоисточниках.
+
+.NOTES
+ Broom (Метла)
+ Очистка кэша браузеров и Корзины, удаление временных файлов.
+ MIT License.
+
+ Первоначальный код: Lee Bhogal, Paradise Computing Ltd, 2014 - https://github.com/lemtek/Powershell
+ Обновления: Vlodko Dmitry (ZiTLi), 2020.
+ Сборка EXE: модуль PS2EXE (Markus Scholtes) из PowerShell Gallery.
+
+ Журнал ошибок по умолчанию: %LOCALAPPDATA%\Broom\broom.log
+ Коды возврата: 0 - без ошибок, 2 - были неудачные удаления, 1 - не удалось получить список пользователей.
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
@@ -68,13 +114,13 @@ v0.1:     Создание скрипта
 param(
     [ValidateSet(1, 2, 3)]
     [int]$Mode,
+    [switch]$About,
     [string]$LogPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Broom\broom.log')
 )
 
 $script:LogPath = $LogPath
 
 #Requires -Version 5.1
-#Requires -RunAsAdministrator
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
@@ -212,9 +258,10 @@ Function Show-About {
     Write-Host -ForegroundColor Gray "GitHub - https://github.com/anst-foto/Broom"
     Write-Host -ForegroundColor Gray "PowerShellGallery - https://www.powershellgallery.com/packages/Broom"
     Write-Host -ForegroundColor Gray "Основано на коде - https://github.com/lemtek/Powershell (Lee Bhogal, Paradise Computing Ltd, 2014)"
-    Write-Host -ForegroundColor Gray "PS2EXE-GUI v0.5.0.20 by Ingo Karstein, reworked and GUI support by Markus Scholtes (MS-PL)"
+    Write-Host -ForegroundColor Gray "Сборка EXE - модуль PS2EXE (Markus Scholtes)"
     Write-Host -ForegroundColor Gray "Журнал ошибок: $script:LogPath"
     Write-Host -ForegroundColor Yellow "*******************************************************"
+    Write-Host -ForegroundColor Gray "Подробности: Get-Help .\Broom.ps1 -Full"
 }
 
 Function Show-Warning {
@@ -327,9 +374,20 @@ Function Show-Choice_Screen {
 
 #########################
 
-Clear-Host
+if ($About) {
+    Show-About
+    exit 0
+}
 
-Show-About
+$IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $IsAdmin) {
+    Write-Host -ForegroundColor Red "Требуются права администратора. Запустите PowerShell от имени администратора."
+    exit 1
+}
+
+Write-Host -ForegroundColor Yellow "Broom (Метла) - Get-Help .\Broom.ps1 -Full для подробностей"
+Write-Host -ForegroundColor Gray "Лицензия и первоисточники: .\Broom.ps1 -About"
 Show-Warning
 
 $DidWork = $false
