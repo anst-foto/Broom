@@ -70,7 +70,7 @@ Write-Output "Версия: $($Info.Version)"
 Write-Output "Репозиторий: $Repository"
 
 if ($CheckOnly) {
-    Write-Output 'Проверка пройдена, публикация пропущена (-CheckOnly).'
+    Write-Output "Проверка пройдена, публикация пропущена (-CheckOnly)."
     return
 }
 

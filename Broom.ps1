@@ -64,6 +64,7 @@ v0.1:     Создание скрипта
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Интерактивное меню и отчёты для консоли')]
 param(
     [ValidateSet(1, 2, 3)]
     [int]$Mode,
