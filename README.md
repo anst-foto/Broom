@@ -3,7 +3,6 @@
 [![CodeFactor](https://www.codefactor.io/repository/github/anst-foto/broom/badge/master)](https://www.codefactor.io/repository/github/anst-foto/broom/overview/master)
 
 [![GitHub: Broom](https://img.shields.io/badge/GitHub-Broom-orange.svg)](https://github.com/anst-foto/Broom)  
-[![Gallery TechNet: Broom](https://img.shields.io/badge/Gallery%20TechNet-Broom-orange.svg)](https://gallery.technet.microsoft.com/PowerShell-f24f32cb)  
 [![PowerShell Gallery: Broom](https://img.shields.io/badge/PowerShell%20Gallery-Broom-orange.svg)](https://www.powershellgallery.com/packages/Broom)
 
 # Broom \(Метла\)
@@ -17,7 +16,7 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * **© Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг', 2017**
 * [**MIT License**](/LICENSE)
 * **Версия: 0.29.4 \(декабрь 2026\)**
-* [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
+* [**GitHub**](https://github.com/anst-foto/Broom) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
 * **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) (v1.0.18, Markus Scholtes) из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
 * **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
@@ -56,15 +55,48 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 ## Установка:
 
 Установка не требуется  
-1. Скачавайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен только PS-скрипт, EXE собирается командой `.\ConvertPS2EXE.ps1`_  
+1. Скачивайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен только PS-скрипт, EXE собирается командой `.\ConvertPS2EXE.ps1`_  
 2. Сохраняете скрипт из PowerShell Gallery - `Save-Script -Name Broom -Path <path>`. _Доступен только PS-скрипт_
 3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _EXE-файл публикуется как артефакт релиза_
+
+## Безопасность запуска
+
+* Скрипт **безвозвратно** удаляет файлы кэша и содержимое Корзины, работает с профилями всех пользователей.
+* Перед первым запуском сделайте резервную копию и прогоните вхолостую: `.\Broom.ps1 -Mode 1 -WhatIf` — покажет, что было бы удалено.
+* Массовое удаление в профилях может быть заблокировано антивирусом или EDR; такие записи попадут в журнал ошибок.
+* Требуются права администратора \(`#Requires -RunAsAdministrator`\).
+
+## Параметры
+
+| Параметр | Назначение |
+|---|---|
+| `-Mode 1` | только кэши браузеров |
+| `-Mode 2` | только Корзина и временные файлы |
+| `-Mode 3` | полная очистка |
+| `-WhatIf` | сухой прогон без удаления |
+| `-LogPath <путь>` | куда писать журнал ошибок, по умолчанию `%LOCALAPPDATA%\Broom\broom.log` |
+
+Без `-Mode` скрипт показывает интерактивное меню.
+
+```powershell
+. \Broom.ps1 -Mode 1 -WhatIf
+. \Broom.ps1 -Mode 3 -LogPath C:\Logs\broom.log
+```
+
+## Журнал ошибок
+
+Неудачные удаления \(занятый файл, нет прав, путь занят антивирусом\) не прерывают работу: каждая неудача пишется в журнал и выводится в итоговой сводке.
+
+* По умолчанию: `%LOCALAPPDATA%\Broom\broom.log`
+* Формат: `ГГГГ-ММ-ДД ЧЧ:ММ:СС  <путь>: <причина>`
+* Отключить журнал: `-LogPath '`
+* Код возврата: `0` — без ошибок, `2` — были неудачи, `1` — не удалось получить список пользователей
 
 ## Меню:
 
 1. Очистить только кэши браузеров
-2. Очитстить только Корзину и временные файлы \(RecycleBin & Temp\)
-3. Очитстить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
+2. Очистить только Корзину и временные файлы \(RecycleBin & Temp\)
+3. Очистить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
 4. Выход
 
 Перед запуском закройте браузеры. Для очистки системных временных файлов и профилей других пользователей требуются права администратора.
@@ -92,6 +124,48 @@ Install-Module ps2exe -Scope CurrentUser
 * Модуль: [**PS2EXE**](https://github.com/MScholtes/PS2EXE) v1.0.18 by Markus Scholtes — License: **MS-PL**
 * Графическая оболочка: [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE) v1.0.1.3, License: MIT
 * Первоначальный скрипт — Ingo Karstein
+
+## Ветвление \(Git Flow\)
+
+Репозиторий ведётся по модели Git Flow, но без внешних инструментов — только обычные команды git:
+
+* `master` — только релизы, каждая версия помечается тегом `V<версия>` \(например `V0.29.4`\)
+* `develop` — интеграция, сюда сливается готовая работа
+* `feature/<название>` — от `develop`, сливается обратно в `develop` через `--no-ff`
+* `release/<версия>` — от `develop`, перед выпуском: правки версии, затем `--no-ff` в `master` + тег + `--no-ff` в `develop`
+* `hotfix/<название>` — от `master`, после исправления: `--no-ff` в `master` + тег + `--no-ff` в `develop`
+
+```powershell
+# новая функциональность
+git switch -c feature/имя develop
+# ... коммиты ...
+git switch develop && git merge --no-ff feature/имя
+
+# выпуск версии
+git switch -c release/0.29.4 develop
+git switch master && git merge --no-ff release/0.29.4 && git tag -a V0.29.4 -m "Broom 0.29.4"
+git switch develop && git merge --no-ff release/0.29.4
+
+# срочное исправление
+git switch -c hotfix/имя master
+git switch master && git merge --no-ff hotfix/имя && git tag -a V0.29.5 -m "Broom 0.29.5"
+git switch develop && git merge --no-ff hotfix/имя
+```
+
+## Проверки \(CI\)
+
+При пуше в `master`, `develop`, `release/**`, `hotfix/**` и при pull request в `develop`/`master` запускается GitHub Actions \(`.github/workflows/ci.yml`\):
+
+* **PSScriptAnalyzer** — на `windows-latest` и `ubuntu-latest`, правила и исключения заданы в `PSScriptAnalyzerSettings.psd1` \(ошибки и предупреждения = падение сборки\)
+* **Разбор скриптов** — все `.ps1` проверяются парсером в PowerShell 7 и Windows PowerShell 5.1
+* **Проверка версии** — `Test-ScriptFileInfo` для `Broom.ps1` \(`.VERSION` должен быть валидным `System.Version`\)
+
+Локально то же самое:
+
+```powershell
+Install-Module PSScriptAnalyzer -Scope CurrentUser
+Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSScriptAnalyzerSettings.psd1
+```
 
 ## Последние правки (2026)
 

@@ -1,4 +1,4 @@
-<#PSScriptInfo
+﻿<#PSScriptInfo
 
 .VERSION 0.29.4
 
@@ -29,7 +29,7 @@ v0.28.1:  Удаление внешнего модуля (Broom_Module.psm1), к
 v0.27.1:  Добавление очистки папки "Загрузки" (удалено в 0.29.4)
 v0.26.1:  Изменения в очистке кэша браузеров
 v0.25.1:  Отказ от логгирования
-v0.25:    Добавление обработки ошибок (Try/Catch/Finally)
+v0.25:    Добавление обработки ошибок (Try/Catch; блоки Finally в коде отсутствуют)
 v0.24:    Добавление выбора способа вывода информации: на экран или в файл
 v0.23:    Отказ от модульной структуры (из-за проблем с запуском EXE-файла)
 v0.22:    Изменение выводимой информации
@@ -64,11 +64,14 @@ v0.1:     Создание скрипта
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Интерактивное меню и отчёты для консоли')]
 param(
     [ValidateSet(1, 2, 3)]
     [int]$Mode,
     [string]$LogPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Broom\broom.log')
 )
+
+$script:LogPath = $LogPath
 
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
@@ -84,40 +87,40 @@ Function Write-LogLine {
     param([string]$Message)
     $script:ErrorLog.Add($Message)
     Write-Verbose $Message
-    if ($LogPath) {
-        $Dir = Split-Path -Path $LogPath -Parent
+    if ($script:LogPath) {
+        $Dir = Split-Path -Path $script:LogPath -Parent
         if ($Dir -and -not (Test-Path -LiteralPath $Dir)) {
             New-Item -Path $Dir -ItemType Directory -Force | Out-Null
         }
-        Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Message" -Encoding UTF8
+        Add-Content -LiteralPath $script:LogPath -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Message" -Encoding UTF8
     }
 }
 
 Function Remove-Target {
+    [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$Path)
     $Items = @(Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
     foreach ($Item in $Items) {
-        if ($PSCmdlet.ShouldProcess($Item.FullName, 'Delete')) {
-            try {
-                Remove-Item -LiteralPath $Item.FullName -Recurse -Force -ErrorAction Stop
-                $script:DeleteCount++
-            }
-            catch {
-                Write-LogLine "$($Item.FullName): $($_.Exception.Message)"
-            }
+        if (-not $PSCmdlet.ShouldProcess($Item.FullName, 'Delete')) { continue }
+        try {
+            Remove-Item -LiteralPath $Item.FullName -Recurse -Force -ErrorAction Stop
+            $script:DeleteCount++
+        }
+        catch {
+            Write-LogLine "$($Item.FullName): $($_.Exception.Message)"
         }
     }
 }
 
-Function Get-BrowserCacheRules {
+Function Get-BrowserCacheRule {
     $Local = 'AppData\Local'
     $Roaming = 'AppData\Roaming'
     $UserData = 'User Data\Default'
     $CacheSub = @('Cache\Cache_Data\*', 'Code Cache\*', 'GPUCache\*', 'Service Worker\CacheStorage\*', 'ShaderCache\*')
     $Rules = [ordered]@{}
 
-    foreach ($Profile in @('Microsoft\Edge', 'Microsoft\Edge SxS')) {
-        $Rules["Microsoft Edge ($Profile)"] = @($CacheSub | ForEach-Object { "$Local\$Profile\$UserData\$_" })
+    foreach ($ProfileName in @('Microsoft\Edge', 'Microsoft\Edge SxS')) {
+        $Rules["Microsoft Edge ($ProfileName)"] = @($CacheSub | ForEach-Object { "$Local\$ProfileName\$UserData\$_" })
     }
     $Rules['Cent Browser'] = @($CacheSub | ForEach-Object { "$Local\CentBrowser\$UserData\$_" })
     $Rules['Vivaldi'] = @($CacheSub | ForEach-Object { "$Local\Vivaldi\$UserData\$_" })
@@ -143,7 +146,7 @@ Function Get-BrowserCacheRules {
     return $Rules
 }
 
-Function Get-ProfileNames {
+Function Get-ProfileName {
     $Profiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction SilentlyContinue |
         Where-Object { $_.Special -eq $false -and $_.LocalPath } |
         ForEach-Object { Split-Path -Path ($_.LocalPath -replace '\\', '\') -Leaf })
@@ -151,14 +154,14 @@ Function Get-ProfileNames {
     return $Profiles
 }
 
-Function Invoke-BrowserCleanup {
+Function Clear-BrowserCache {
     param([string[]]$Skip)
-    foreach ($Name in (Get-BrowserCacheRules).Keys) {
+    foreach ($Name in (Get-BrowserCacheRule).Keys) {
         if ($Skip -contains $Name) { continue }
         Show-Log_Browser -Title $Name
-        foreach ($Profile in Get-ProfileNames) {
-            foreach ($Relative in (Get-BrowserCacheRules)[$Name]) {
-                $UserRoot = Join-Path 'C:\Users' $Profile
+        foreach ($ProfileName in Get-ProfileName) {
+            foreach ($Relative in (Get-BrowserCacheRule)[$Name]) {
+                $UserRoot = Join-Path 'C:\Users' $ProfileName
                 $Absolute = Join-Path $UserRoot $Relative
                 if (Test-Path -LiteralPath (Split-Path -Path $Absolute -Parent) -ErrorAction SilentlyContinue) {
                     Remove-Target -Path $Absolute
@@ -168,7 +171,10 @@ Function Invoke-BrowserCleanup {
     }
 }
 
-Function Invoke-TempCleanup {
+Function Clear-TempData {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+
     Show-Log_RecycleBin_Temp
     $Drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction SilentlyContinue)
     foreach ($Drive in $Drives) {
@@ -182,15 +188,15 @@ Function Invoke-TempCleanup {
         }
     }
 
-    Remove-Target -Path "$env:SystemRoot\Temp\*"
+    Remove-Target -Path "$env:SystemRoot\Temp\*" -WhatIf:$WhatIfPreference
     if (Test-Path -LiteralPath 'C:\Temp' -PathType Container) {
-        Remove-Target -Path 'C:\Temp\*'
+        Remove-Target -Path 'C:\Temp\*' -WhatIf:$WhatIfPreference
     }
 
-    foreach ($Profile in Get-ProfileNames) {
-        $UserRoot = Join-Path 'C:\Users' $Profile
-        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*')
-        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*')
+    foreach ($ProfileName in Get-ProfileName) {
+        $UserRoot = Join-Path 'C:\Users' $ProfileName
+        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*') -WhatIf:$WhatIfPreference
+        Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*') -WhatIf:$WhatIfPreference
     }
 }
 
@@ -207,7 +213,7 @@ Function Show-About {
     Write-Host -ForegroundColor Gray "PowerShellGallery - https://www.powershellgallery.com/packages/Broom"
     Write-Host -ForegroundColor Gray "Основано на коде - https://github.com/lemtek/Powershell (Lee Bhogal, Paradise Computing Ltd, 2014)"
     Write-Host -ForegroundColor Gray "PS2EXE-GUI v0.5.0.20 by Ingo Karstein, reworked and GUI support by Markus Scholtes (MS-PL)"
-    Write-Host -ForegroundColor Gray "Журнал ошибок: $LogPath"
+    Write-Host -ForegroundColor Gray "Журнал ошибок: $script:LogPath"
     Write-Host -ForegroundColor Yellow "*******************************************************"
 }
 
@@ -262,26 +268,26 @@ Function Show-Summary {
         Write-Host -ForegroundColor DarkYellow "Не удалось удалить объектов: $Count"
         $script:ErrorLog | Select-Object -First 20 | ForEach-Object { Write-Host -ForegroundColor DarkGray "  $_" }
         if ($Count -gt 20) { Write-Host -ForegroundColor DarkGray "  ... ещё $($Count - 20)" }
-        if ($LogPath) { Write-Host -ForegroundColor DarkGray "Подробности: $LogPath" }
+        if ($script:LogPath) { Write-Host -ForegroundColor DarkGray "Подробности: $script:LogPath" }
     }
 }
 
 Function ClearBrowser {
     Show-ClearBrowser
-    Invoke-BrowserCleanup
+    Clear-BrowserCache
     Show-Summary
 }
 
 Function ClearRecycleBinTemp {
     Show-ClearRecycleBinTemp
-    Invoke-TempCleanup
+    Clear-TempData
     Show-Summary
 }
 
 Function ClearFull {
     Show-ClearFull
-    Invoke-BrowserCleanup
-    Invoke-TempCleanup
+    Clear-BrowserCache
+    Clear-TempData
     Show-Summary
 }
 

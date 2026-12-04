@@ -3,22 +3,36 @@
     Публикует Broom.ps1 в PowerShell Gallery.
 
 .DESCRIPTION
-    Ключ NuGet берётся из файла .env рядом со скриптом (переменная PSGALLERY_API_KEY)
+    Использует Publish-PSResource (модуль Microsoft.PowerShell.PSResourceGet, PowerShell 7).
+    Старый Publish-Script из PowerShellGet v1 устарел и не поддерживается.
+
+    Ключ API берётся из файла .env рядом со скриптом (переменная PSGALLERY_API_KEY)
     или из переменной окружения с тем же именем. Файл .env в репозиторий не попадает.
+
+    Ограничение: для публикации требуется валидный .VERSION (System.Version, например 0.29.4).
 
 .PARAMETER EnvFile
     Путь к файлу с ключом. По умолчанию .env рядом со скриптом.
 
+.PARAMETER Repository
+    Имя репозитория, куда публикуется пакет. По умолчанию PSGallery.
+
 .PARAMETER CheckOnly
-    Только проверить ключ и PSScriptInfo, без публикации.
+    Только проверить ключ и метаданные, без публикации.
 #>
-[CmdletBinding()]
+#Requires -Version 7.0
+[CmdletBinding(SupportsShouldProcess)]
 param(
-    [string]$EnvFile = (Join-Path $PSScriptRoot '.env'),
+    [string]$EnvFile,
+    [string]$Repository = 'PSGallery',
     [switch]$CheckOnly
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not (Get-Command Publish-PSResource -ErrorAction SilentlyContinue)) {
+    throw 'Не найден Publish-PSResource. Установите модуль: Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser'
+}
 
 function Get-EnvValue {
     param(
@@ -37,6 +51,8 @@ function Get-EnvValue {
     return $null
 }
 
+if (-not $EnvFile) { $EnvFile = Join-Path $PSScriptRoot '.env' }
+
 $ApiKey = Get-EnvValue -Path $EnvFile -Key 'PSGALLERY_API_KEY'
 if (-not $ApiKey) { $ApiKey = $env:PSGALLERY_API_KEY }
 if (-not $ApiKey) {
@@ -49,12 +65,13 @@ if (-not (Test-Path -LiteralPath $ScriptPath -PathType Leaf)) {
 }
 
 $Info = Test-ScriptFileInfo -Path $ScriptPath
-Write-Host "Скрипт: $ScriptPath"
-Write-Host "Версия: $($Info.Version)"
+Write-Output "Скрипт: $ScriptPath"
+Write-Output "Версия: $($Info.Version)"
+Write-Output "Репозиторий: $Repository"
 
 if ($CheckOnly) {
-    Write-Host "Проверка пройдена, публикация пропущена (-CheckOnly)."
+    Write-Output "Проверка пройдена, публикация пропущена (-CheckOnly)."
     return
 }
 
-Publish-Script -Path $ScriptPath -NuGetApiKey $ApiKey
+Publish-PSResource -Path $ScriptPath -ApiKey $ApiKey -Repository $Repository

@@ -7,7 +7,7 @@
 * **© Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг', 2017**
 * [**MIT License**](/LICENSE)
 * **Версия: 0.29.4 \(декабрь 2026\)**
-* [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
+* [**GitHub**](https://github.com/anst-foto/Broom) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
 * **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) v1.0.18 из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
 * **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
@@ -32,7 +32,7 @@
 * v0.27.1\(Ноябрь 2018\):	Добавление очистки папки "Загрузки" \(Downloads\)
 * v0.26.1\(Сентябрь 2018\):	Изменения в очистке кэша браузеров
 * v0.25.1\(Сентябрь 2018\):	Отказ от логгирования
-* v0.25\(Сентябрь 2018\):   Добавление обработки ошибок (Try/Catch/Finally)
+* v0.25\(Сентябрь 2018\):   Добавление обработки ошибок \(Try/Catch; блоки Finally в коде отсутствуют\)
 * v0.24\(Февраль 2018\):    Добавление выбора способа вывода информации: на экран или в файл
 * v0.23\(Октябрь 2017\):    Отказ от модульной структуры \(из-за проблем с запуском EXE-файла\)
 * v0.22\(Октябрь 2017\):    Изменение выводимой информации
