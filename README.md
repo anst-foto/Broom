@@ -1,5 +1,10 @@
-[![license](https://img.shields.io/github/license/mashape/apistatus.svg)](https://github.com/anst-foto/Broom/blob/master/LICENSE) ![Language: PowerShell](https://img.shields.io/badge/language-PowerShell-blue.svg) [![GitHub: Broom](https://img.shields.io/badge/GitHub-Broom-orange.svg)](https://github.com/anst-foto/Broom) [![Gallery TechNet: Broom](https://img.shields.io/badge/Gallery%20TechNet-Broom-orange.svg)](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) [![PowerShell Gallery](https://img.shields.io/powershellgallery/v/broom.svg)](https://www.powershellgallery.com/packages/Broom) [![CodeFactor](https://www.codefactor.io/repository/github/anst-foto/broom/badge)](https://www.codefactor.io/repository/github/anst-foto/broom)
+[![license](https://img.shields.io/github/license/mashape/apistatus.svg)](https://github.com/anst-foto/Broom/blob/master/LICENSE)  
+![Language: PowerShell](https://img.shields.io/badge/language-PowerShell-blue.svg)
+[![CodeFactor](https://www.codefactor.io/repository/github/anst-foto/broom/badge/show-procedure)](https://www.codefactor.io/repository/github/anst-foto/broom/overview/show-procedure)
 
+[![GitHub: Broom](https://img.shields.io/badge/GitHub-Broom-orange.svg)](https://github.com/anst-foto/Broom)  
+[![Gallery TechNet: Broom](https://img.shields.io/badge/Gallery%20TechNet-Broom-orange.svg)](https://gallery.technet.microsoft.com/PowerShell-f24f32cb)  
+[![PowerShell Gallery: Broom](https://img.shields.io/badge/PowerShell%20Gallery-Broom-orange.svg)](https://www.powershellgallery.com/packages/Broom)
 
 # Broom \(Метла\)
 
@@ -11,10 +16,10 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * **© Starinin Andrey \(AnSt\), 2017**
 * **© Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг', 2017**
 * [**MIT License**](/LICENSE)
-* **Версия: 0.25 \(Сентябрь 2018\)**
+* **Версия: 0.29.3_update_3 \(март 2020\)**
 * [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
-* **Добавлен** [**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5) **для компиляции в EXE-файл** \| **PS2EXE-GUI v0.5.0.6 by Ingo Karstein, reworked and GUI support by Markus Scholtes**
+* **Добавлен** [**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5) **для компиляции в EXE-файл** \| **PS2EXE-GUI v0.5.0.13 by Ingo Karstein, reworked and GUI support by Markus Scholtes**
 
 ---
 
@@ -29,10 +34,13 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * Очищает кэши основных браузеров \(поддерживаемые браузеры указаны в разделе _Браузеры_\) у всех пользователей компьютера
 * Очищает Корзину Windows
 * Удаляет временные файлы пользователя и системы
-* Сохраняет информацию об удалённых файлах в `C:\users\%username%\broom.log` или выводит её на экран
+* Удаляет папк Загрузки \(Downloads\)
+* Выводит на экран информацию об удалённых файлах
 
 ## Браузеры:
 
+* Cent Browser
+* vivaldi
 * Mozilla Firefox
 * Google Chrome
 * Chromium
@@ -49,17 +57,11 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 
 ## Меню:
 
-1. Выводить информацию на экран
-   1. Очистить только кэши браузеров
-   2. Очитстить только Корзину и временные файлы \(RecycleBin & Temp\)
-   3. Очитстить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
-   4. Выход
-2. Выводить информацию в файл C:\users\%USERNAME%\broom.log
-   1. Очистить только кэши браузеров
-   2. Очитстить только Корзину и временные файлы \(RecycleBin & Temp\)
-   3. Очитстить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\)
-   4. Выход
-3. Выход
+1. Очистить только кэши браузеров
+2. Очитстить только Корзину и временные файлы \(RecycleBin & Temp\)
+3. Очитстить только папку Загрузки \(Downloads\)
+4. Очитстить кэши браузеров и Корзину с временными файлами \(RecycleBin & Temp\) и папкой Загрузки
+5. Выход
 
 ---
 
@@ -75,16 +77,9 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 Добавлен [**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5) для компиляции в EXE-файл
 
 License: MS-LPL  
-PS2EXE-GUI v0.5.0.6 by Ingo Karstein, reworked and GUI support by Markus Scholtes
+PS2EXE-GUI vv0.5.0.13 by Ingo Karstein, reworked and GUI support by Markus Scholtes
 
-Overworking of the great script of Igor Karstein with GUI support by Markus Scholtes.   
+Overworking of the great script of Igor Karstein with GUI support by Markus Scholtes.
 The GUI output and input is activated with one switch, real windows executables are generated.
 
 Добавлен **ConvertPS2EXE.ps1** для автоматической компиляции в EXE-файл
-
----
-
-### Broom\_Module.psm1
-
-Создан отдельный модуль - **Broom\_Module.psm1** с функциями по очистке
-
