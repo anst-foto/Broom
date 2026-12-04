@@ -9,7 +9,9 @@
 * **Версия: 0.29.4 \(декабрь 2026\)**
 * [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
-* **Добавлен **[**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5)** для компиляции в EXE-файл** \| **PS2EXE-GUI v0.5.0.13 by Ingo Karstein, reworked and GUI support by Markus Scholtes**
+* **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) v1.0.18 из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
+* **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
+* **Клиент:** [**MultiTool**](https://auth.multitool.works/invite/VSuwyJih-WpS-GGUMgg8HT2a)
 
 ---
 

@@ -16,10 +16,12 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * **© Starinin Andrey \(AnSt\), 2017**
 * **© Автономное учреждение Воронежской области 'Многофункциональный центр предоставления государственных и муниципальных услуг', 2017**
 * [**MIT License**](/LICENSE)
-* **Версия: 0.29.3_update_3 \(март 2020\)**
+* **Версия: 0.29.4 \(декабрь 2026\)**
 * [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
 * **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) (v1.0.18, Markus Scholtes) из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
+* **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
+* **Клиент:** [**MultiTool**](https://auth.multitool.works/invite/VSuwyJih-WpS-GGUMgg8HT2a)
 
 ---
 
@@ -93,7 +95,7 @@ Install-Module ps2exe -Scope CurrentUser
 
 ## Последние правки (2026)
 
-* **Клиент:** MultiTool (desktop-ассистент)
-* **Модели:** DeepSeek V4.1 Flash (анализ кода, правки скрипта и документации); GigaChat-4-Reasoning — консультация (недоступна, ответ не получен)
+* **Модели:** DeepSeek V4.1 Flash, GigaChat-4-Reasoning
+* **Клиент:** [**MultiTool**](https://auth.multitool.works/invite/VSuwyJih-WpS-GGUMgg8HT2a)
 * **Коммиты:** `a56e366`, `a9e60a4`, `34e7570`, `e323e13` — удаление режимов очистки Загрузок и журналов Windows, исправление вызова Edge, версия 0.29.4 (права администратора, обработка ошибок, Clear-RecycleBin, актуальные пути кэшей), `.gitattributes` и `.editorconfig`
 * Переход сборки на модуль PS2EXE 1.0.18 из PowerShell Gallery, каталог `ps2exe-gui/` удалён
