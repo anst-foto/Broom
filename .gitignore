@@ -5,3 +5,7 @@
 
 # Локальные секреты — не коммитить
 .env
+
+# Артефакты сборки (собираются ConvertPS2EXE.ps1)
+/Broom.exe
+/Broom.exe.config

@@ -19,7 +19,7 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * **Версия: 0.29.3_update_3 \(март 2020\)**
 * [**GitHub**](https://github.com/anst-foto/Broom) \| [**Gallery TechNet**](https://gallery.technet.microsoft.com/PowerShell-f24f32cb) \| [**PowerShell Gallery**](https://www.powershellgallery.com/packages/Broom)
 * **Основано на коде -** [**Lee Bhogal**](https://github.com/lemtek/Powershell) \| **By Lee Bhogal, Paradise Computing Ltd - June 2014**
-* **Добавлен** [**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5) **для компиляции в EXE-файл** \| **PS2EXE-GUI v0.5.0.20 by Ingo Karstein, reworked and GUI support by Markus Scholtes**
+* **Сборка в EXE** через модуль [**PS2EXE**](https://github.com/MScholtes/PS2EXE) (v1.0.18, Markus Scholtes) из PowerShell Gallery \| графика — [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE)
 
 ---
 
@@ -54,9 +54,9 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 ## Установка:
 
 Установка не требуется  
-1. Скачавайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен EXE-файл и PS-скрипт_  
+1. Скачавайте с репозитория GitHub zip-архив - [https://github.com/anst-foto/Broom/archive/master.zip](https://github.com/anst-foto/Broom/archive/master.zip) _Доступен только PS-скрипт, EXE собирается командой `.\ConvertPS2EXE.ps1`_  
 2. Сохраняете скрипт из PowerShell Gallery - `Save-Script -Name Broom -Path <path>`. _Доступен только PS-скрипт_
-3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _Доступен EXE-файл и PS-скрипт_
+3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _EXE-файл публикуется как артефакт релиза_
 
 ## Меню:
 
@@ -71,19 +71,29 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 
 ## Версии:
 
-* PowerShell-скрипт \(разработка в **PowerGUI Script Editor v3.8.0.129** и **Visual Studio 2017**\)
-* Скомпилированный EXE-файл \(компиляцция в **PS2EXE-GUI v0.5.0.6 by Ingo Karstein, reworked and GUI support by Markus Scholtes**\). Компиляция EXE-файла _PS2EXE-GUI_ уменьшило запуск программы в несколько раз, по сравнению с запуском EXE-файла скомпилированного _PowerGUI Script Editor v3.8.0.129_
+* PowerShell-скрипт, работает в Windows PowerShell 5.1 и PowerShell 7
+* Скомпилированный EXE-файл собирается модулем **PS2EXE 1.0.18** \(PowerShell 5.1-совместимые скрипты, .NET Framework 4.x\)
 
 ---
 
-### PS2EXE-GUI
+### Сборка EXE \(PS2EXE\)
 
-Добавлен [**PS2EXE-GUI**](https://gallery.technet.microsoft.com/scriptcenter/PS2EXE-GUI-Convert-e7cb69d5) для компиляции в EXE-файл
+Код PS2EXE больше не хранится в репозитории — используется модуль из PowerShell Gallery:
 
-License: MS-LPL  
-PS2EXE-GUI v0.5.0.20 by Ingo Karstein, reworked and GUI support by Markus Scholtes
+```powershell
+Install-Module ps2exe -Scope CurrentUser
+.\ConvertPS2EXE.ps1            # или .\ConvertPS2EXE.ps1 -InstallModule
+```
 
-Overworking of the great script of Igor Karstein with GUI support by Markus Scholtes.
-The GUI output and input is activated with one switch, real windows executables are generated.
+Сборка создаёт `Broom.exe` с манифестом `requireAdmin` \(UAC\), иконкой и версией. Файл `Broom.exe` в репозиторий не коммитится — он попадает только в релизы.
 
-Добавлен **ConvertPS2EXE.ps1** для автоматической компиляции в EXE-файл
+* Модуль: [**PS2EXE**](https://github.com/MScholtes/PS2EXE) v1.0.18 by Markus Scholtes — License: **MS-PL**
+* Графическая оболочка: [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE) v1.0.1.3, License: MIT
+* Первоначальный скрипт — Ingo Karstein
+
+## Последние правки (2026)
+
+* **Клиент:** MultiTool (desktop-ассистент)
+* **Модели:** DeepSeek V4.1 Flash (анализ кода, правки скрипта и документации); GigaChat-4-Reasoning — консультация (недоступна, ответ не получен)
+* **Коммиты:** `a56e366`, `a9e60a4`, `34e7570`, `e323e13` — удаление режимов очистки Загрузок и журналов Windows, исправление вызова Edge, версия 0.29.4 (права администратора, обработка ошибок, Clear-RecycleBin, актуальные пути кэшей), `.gitattributes` и `.editorconfig`
+* Переход сборки на модуль PS2EXE 1.0.18 из PowerShell Gallery, каталог `ps2exe-gui/` удалён
