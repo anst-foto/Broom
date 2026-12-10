@@ -128,6 +128,7 @@ $ErrorActionPreference = 'Stop'
 $script:ErrorLog = [System.Collections.Generic.List[string]]::new()
 $script:DeleteCount = 0
 $script:ExitCode = 0
+$script:UsersRoot = 'C:\Users'
 
 Function Write-LogLine {
     param([string]$Message)
@@ -202,12 +203,13 @@ Function Get-ProfileName {
 
 Function Clear-BrowserCache {
     param([string[]]$Skip)
-    foreach ($Name in (Get-BrowserCacheRule).Keys) {
+    $Rules = Get-BrowserCacheRule
+    foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
         Show-Log_Browser -Title $Name
         foreach ($ProfileName in Get-ProfileName) {
-            foreach ($Relative in (Get-BrowserCacheRule)[$Name]) {
-                $UserRoot = Join-Path 'C:\Users' $ProfileName
+            foreach ($Relative in $Rules[$Name]) {
+                $UserRoot = Join-Path $script:UsersRoot $ProfileName
                 $Absolute = Join-Path $UserRoot $Relative
                 if (Test-Path -LiteralPath (Split-Path -Path $Absolute -Parent) -ErrorAction SilentlyContinue) {
                     Remove-Target -Path $Absolute
@@ -240,7 +242,7 @@ Function Clear-TempData {
     }
 
     foreach ($ProfileName in Get-ProfileName) {
-        $UserRoot = Join-Path 'C:\Users' $ProfileName
+        $UserRoot = Join-Path $script:UsersRoot $ProfileName
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*') -WhatIf:$WhatIfPreference
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*') -WhatIf:$WhatIfPreference
     }
