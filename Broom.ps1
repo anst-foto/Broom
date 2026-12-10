@@ -206,7 +206,7 @@ Function Clear-BrowserCache {
     $Rules = Get-BrowserCacheRule
     foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
-        Show-Log_Browser -Title $Name
+        Show-Section -Title "Очистка кэша $Name" -Underline ('-' * (14 + $Name.Length))
         foreach ($ProfileName in Get-ProfileName) {
             foreach ($Relative in $Rules[$Name]) {
                 $UserRoot = Join-Path $script:UsersRoot $ProfileName
@@ -223,7 +223,7 @@ Function Clear-TempData {
     [CmdletBinding(SupportsShouldProcess)]
     param()
 
-    Show-Log_RecycleBin_Temp
+    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
     $Drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction SilentlyContinue)
     foreach ($Drive in $Drives) {
         if ($PSCmdlet.ShouldProcess("$($Drive.DeviceID) Корзина", 'Очистить')) {
@@ -285,28 +285,14 @@ Function Show-End {
     ""
 }
 
-Function Show-Log_Browser {
-    param([string]$Title)
-    Write-Host -ForegroundColor Green "Очистка кэша $Title"
-    Write-Host -ForegroundColor Green ("-" * (14 + $Title.Length))
-    ""
-}
-
-Function Show-Log_RecycleBin_Temp {
-    Write-Host -ForegroundColor Green "Очистка Корзины и удаление временных файлов"
-    Write-Host -ForegroundColor Green "-------------------------------------------"
-    ""
-}
-
-Function Show-ClearBrowser {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров..."
-    Write-Host -ForegroundColor DarkGreen "_______________________________________________"
-    ""
-}
-
-Function Show-ClearFull {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________________________"
+Function Show-Section {
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Underline,
+        [System.ConsoleColor]$Color = 'Green'
+    )
+    Write-Host -ForegroundColor $Color $Title
+    Write-Host -ForegroundColor $Color $Underline
     ""
 }
 
@@ -322,28 +308,22 @@ Function Show-Summary {
 }
 
 Function ClearBrowser {
-    Show-ClearBrowser
+    Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров...' -Underline ('_' * 47) -Color DarkGreen
     Clear-BrowserCache
     Show-Summary
 }
 
 Function ClearRecycleBinTemp {
-    Show-ClearRecycleBinTemp
+    Show-Section -Title 'Выполняется скрипт по очистке Корзины и удалению временных файлов...' -Underline ('_' * 68) -Color DarkGreen
     Clear-TempData
     Show-Summary
 }
 
 Function ClearFull {
-    Show-ClearFull
+    Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов...' -Underline ('_' * 84) -Color DarkGreen
     Clear-BrowserCache
     Clear-TempData
     Show-Summary
-}
-
-Function Show-ClearRecycleBinTemp {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке Корзины и удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________"
-    ""
 }
 
 Function Show-Choice_Screen {
