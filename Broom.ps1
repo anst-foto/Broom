@@ -201,29 +201,42 @@ Function Get-ProfileName {
     return $Profiles
 }
 
-Function Clear-BrowserCache {
-    param([string[]]$Skip)
-    $Rules = Get-BrowserCacheRule
+Function Get-BrowserCacheTarget {
+    param(
+        [hashtable]$Rules,
+        [string[]]$Skip
+    )
     foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
-        Show-Section -Title "Очистка кэша $Name" -Underline ('-' * (14 + $Name.Length))
         foreach ($ProfileName in Get-ProfileName) {
+            $UserRoot = Join-Path $script:UsersRoot $ProfileName
             foreach ($Relative in $Rules[$Name]) {
-                $UserRoot = Join-Path $script:UsersRoot $ProfileName
                 $Absolute = Join-Path $UserRoot $Relative
                 if (Test-Path -LiteralPath (Split-Path -Path $Absolute -Parent) -ErrorAction SilentlyContinue) {
-                    Remove-Target -Path $Absolute
+                    [pscustomobject]@{ Browser = $Name; Path = $Absolute }
                 }
             }
         }
     }
 }
 
-Function Clear-TempData {
+Function Clear-BrowserCache {
+    param([string[]]$Skip)
+    $Rules = Get-BrowserCacheRule
+    $Targets = @(Get-BrowserCacheTarget -Rules $Rules -Skip $Skip)
+    foreach ($Name in $Rules.Keys) {
+        if ($Skip -contains $Name) { continue }
+        Show-Section -Title "Очистка кэша $Name" -Underline ('-' * (14 + $Name.Length))
+        foreach ($Target in @($Targets | Where-Object { $_.Browser -eq $Name })) {
+            Remove-Target -Path $Target.Path
+        }
+    }
+}
+
+Function Clear-RecycleBinContent {
     [CmdletBinding(SupportsShouldProcess)]
     param()
 
-    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
     $Drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction SilentlyContinue)
     foreach ($Drive in $Drives) {
         if ($PSCmdlet.ShouldProcess("$($Drive.DeviceID) Корзина", 'Очистить')) {
@@ -235,6 +248,11 @@ Function Clear-TempData {
             }
         }
     }
+}
+
+Function Clear-TempContent {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
 
     Remove-Target -Path "$env:SystemRoot\Temp\*" -WhatIf:$WhatIfPreference
     if (Test-Path -LiteralPath 'C:\Temp' -PathType Container) {
@@ -315,14 +333,18 @@ Function ClearBrowser {
 
 Function ClearRecycleBinTemp {
     Show-Section -Title 'Выполняется скрипт по очистке Корзины и удалению временных файлов...' -Underline ('_' * 68) -Color DarkGreen
-    Clear-TempData
+    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
+    Clear-RecycleBinContent
+    Clear-TempContent
     Show-Summary
 }
 
 Function ClearFull {
     Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов...' -Underline ('_' * 84) -Color DarkGreen
     Clear-BrowserCache
-    Clear-TempData
+    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
+    Clear-RecycleBinContent
+    Clear-TempContent
     Show-Summary
 }
 
