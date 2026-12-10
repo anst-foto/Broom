@@ -348,7 +348,20 @@ Function ClearFull {
     Show-Summary
 }
 
-Function Show-Choice_Screen {
+Function Invoke-CleanupMode {
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet(1, 2, 3)]
+        [int]$Mode
+    )
+    switch ($Mode) {
+        1 { ClearBrowser }
+        2 { ClearRecycleBinTemp }
+        3 { ClearFull }
+    }
+}
+
+Function Get-MenuChoice {
     ""
     Write-Host -ForegroundColor Yellow "Выберите режим очистки:"
     Write-Host -ForegroundColor Yellow "1. Очистить только кэши браузеров"
@@ -359,21 +372,19 @@ Function Show-Choice_Screen {
     Write-Host -ForegroundColor Gray "*******************************************************"
     ""
     $Choice = Read-Host "Для продолжения введите номер режима очистки"
-    Switch ($Choice)
-    {
-        1 { ClearBrowser }
-        2 { ClearRecycleBinTemp }
-        3 { ClearFull }
+    switch ($Choice) {
+        1 { return 1 }
+        2 { return 2 }
+        3 { return 3 }
         4 {
             Write-Host -ForegroundColor Red "Выход..."
-            return $false
+            return 0
         }
         Default {
             Write-Host -ForegroundColor Red "Не правильно выбран режим"
-            return $false
+            return 0
         }
     }
-    return $true
 }
 
 #########################
@@ -397,13 +408,14 @@ Show-Warning
 $DidWork = $false
 
 if ($Mode) {
-    switch ($Mode) {
-        1 { ClearBrowser; $DidWork = $true }
-        2 { ClearRecycleBinTemp; $DidWork = $true }
-        3 { ClearFull; $DidWork = $true }
-    }
+    Invoke-CleanupMode -Mode $Mode
+    $DidWork = $true
 } else {
-    $DidWork = Show-Choice_Screen
+    $SelectedMode = Get-MenuChoice
+    if ($SelectedMode) {
+        Invoke-CleanupMode -Mode $SelectedMode
+        $DidWork = $true
+    }
 }
 
 if ($DidWork) {
