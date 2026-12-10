@@ -127,7 +127,6 @@ $ErrorActionPreference = 'Stop'
 
 $script:ErrorLog = [System.Collections.Generic.List[string]]::new()
 $script:DeleteCount = 0
-$script:ExitCode = 0
 $script:UsersRoot = 'C:\Users'
 
 Function Write-LogLine {
@@ -333,13 +332,13 @@ Function Show-Summary {
     }
 }
 
-Function ClearBrowser {
+Function Invoke-BrowserCleanup {
     Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров...' -Underline ('_' * 47) -Color DarkGreen
     Clear-BrowserCache
     Show-Summary
 }
 
-Function ClearRecycleBinTemp {
+Function Invoke-TempCleanup {
     Show-Section -Title 'Выполняется скрипт по очистке Корзины и удалению временных файлов...' -Underline ('_' * 68) -Color DarkGreen
     Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
     Clear-RecycleBinContent
@@ -347,7 +346,7 @@ Function ClearRecycleBinTemp {
     Show-Summary
 }
 
-Function ClearFull {
+Function Invoke-FullCleanup {
     Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов...' -Underline ('_' * 84) -Color DarkGreen
     Clear-BrowserCache
     Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
@@ -363,9 +362,9 @@ Function Invoke-CleanupMode {
         [int]$Mode
     )
     switch ($Mode) {
-        1 { ClearBrowser }
-        2 { ClearRecycleBinTemp }
-        3 { ClearFull }
+        1 { Invoke-BrowserCleanup }
+        2 { Invoke-TempCleanup }
+        3 { Invoke-FullCleanup }
     }
 }
 
