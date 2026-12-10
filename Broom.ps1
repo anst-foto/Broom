@@ -193,22 +193,30 @@ Function Get-BrowserCacheRule {
     return $Rules
 }
 
-Function Get-ProfileName {
+Function Get-UserProfile {
     $Profiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction SilentlyContinue |
         Where-Object { $_.Special -eq $false -and $_.LocalPath } |
         ForEach-Object { Split-Path -Path ($_.LocalPath -replace '\\', '\') -Leaf })
-    if (-not $Profiles) { $Profiles = @($env:USERNAME) }
-    return $Profiles
+    return [pscustomobject]@{
+        Names   = $Profiles
+        Success = ($Profiles.Count -gt 0)
+    }
+}
+
+Function Test-Administrator {
+    return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
 Function Get-BrowserCacheTarget {
     param(
         [hashtable]$Rules,
+        [string[]]$Profiles,
         [string[]]$Skip
     )
     foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
-        foreach ($ProfileName in Get-ProfileName) {
+        foreach ($ProfileName in $Profiles) {
             $UserRoot = Join-Path $script:UsersRoot $ProfileName
             foreach ($Relative in $Rules[$Name]) {
                 $Absolute = Join-Path $UserRoot $Relative
@@ -223,7 +231,7 @@ Function Get-BrowserCacheTarget {
 Function Clear-BrowserCache {
     param([string[]]$Skip)
     $Rules = Get-BrowserCacheRule
-    $Targets = @(Get-BrowserCacheTarget -Rules $Rules -Skip $Skip)
+    $Targets = @(Get-BrowserCacheTarget -Rules $Rules -Profiles $script:Profiles -Skip $Skip)
     foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
         Show-Section -Title "Очистка кэша $Name" -Underline ('-' * (14 + $Name.Length))
@@ -259,7 +267,7 @@ Function Clear-TempContent {
         Remove-Target -Path 'C:\Temp\*' -WhatIf:$WhatIfPreference
     }
 
-    foreach ($ProfileName in Get-ProfileName) {
+    foreach ($ProfileName in $script:Profiles) {
         $UserRoot = Join-Path $script:UsersRoot $ProfileName
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*') -WhatIf:$WhatIfPreference
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*') -WhatIf:$WhatIfPreference
@@ -394,10 +402,17 @@ if ($About) {
     exit 0
 }
 
-$IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
-    [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $IsAdmin) {
+if (-not (Test-Administrator)) {
     Write-Host -ForegroundColor Red "Требуются права администратора. Запустите PowerShell от имени администратора."
+    exit 1
+}
+
+$ProfileInfo = Get-UserProfile
+$script:Profiles = $ProfileInfo.Names
+if (-not $ProfileInfo.Success) {
+    Write-LogLine 'Не удалось получить список пользователей.'
+    Write-Host -ForegroundColor Red "Не удалось получить список пользователей."
+    if ($script:LogPath) { Write-Host -ForegroundColor DarkGray "Подробности: $script:LogPath" }
     exit 1
 }
 
