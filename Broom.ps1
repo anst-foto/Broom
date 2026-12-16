@@ -127,7 +127,7 @@ $ErrorActionPreference = 'Stop'
 
 $script:ErrorLog = [System.Collections.Generic.List[string]]::new()
 $script:DeleteCount = 0
-$script:ExitCode = 0
+$script:UsersRoot = 'C:\Users'
 
 Function Write-LogLine {
     param([string]$Message)
@@ -192,36 +192,58 @@ Function Get-BrowserCacheRule {
     return $Rules
 }
 
-Function Get-ProfileName {
+Function Get-UserProfile {
     $Profiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction SilentlyContinue |
         Where-Object { $_.Special -eq $false -and $_.LocalPath } |
         ForEach-Object { Split-Path -Path ($_.LocalPath -replace '\\', '\') -Leaf })
-    if (-not $Profiles) { $Profiles = @($env:USERNAME) }
-    return $Profiles
+    return [pscustomobject]@{
+        Names   = $Profiles
+        Success = ($Profiles.Count -gt 0)
+    }
 }
 
-Function Clear-BrowserCache {
-    param([string[]]$Skip)
-    foreach ($Name in (Get-BrowserCacheRule).Keys) {
+Function Test-Administrator {
+    return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+Function Get-BrowserCacheTarget {
+    param(
+        [hashtable]$Rules,
+        [string[]]$Profiles,
+        [string[]]$Skip
+    )
+    foreach ($Name in $Rules.Keys) {
         if ($Skip -contains $Name) { continue }
-        Show-Log_Browser -Title $Name
-        foreach ($ProfileName in Get-ProfileName) {
-            foreach ($Relative in (Get-BrowserCacheRule)[$Name]) {
-                $UserRoot = Join-Path 'C:\Users' $ProfileName
+        foreach ($ProfileName in $Profiles) {
+            $UserRoot = Join-Path $script:UsersRoot $ProfileName
+            foreach ($Relative in $Rules[$Name]) {
                 $Absolute = Join-Path $UserRoot $Relative
                 if (Test-Path -LiteralPath (Split-Path -Path $Absolute -Parent) -ErrorAction SilentlyContinue) {
-                    Remove-Target -Path $Absolute
+                    [pscustomobject]@{ Browser = $Name; Path = $Absolute }
                 }
             }
         }
     }
 }
 
-Function Clear-TempData {
+Function Clear-BrowserCache {
+    param([string[]]$Skip)
+    $Rules = Get-BrowserCacheRule
+    $Targets = @(Get-BrowserCacheTarget -Rules $Rules -Profiles $script:Profiles -Skip $Skip)
+    foreach ($Name in $Rules.Keys) {
+        if ($Skip -contains $Name) { continue }
+        Show-Section -Title "Очистка кэша $Name" -Underline ('-' * (14 + $Name.Length))
+        foreach ($Target in @($Targets | Where-Object { $_.Browser -eq $Name })) {
+            Remove-Target -Path $Target.Path
+        }
+    }
+}
+
+Function Clear-RecycleBinContent {
     [CmdletBinding(SupportsShouldProcess)]
     param()
 
-    Show-Log_RecycleBin_Temp
     $Drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction SilentlyContinue)
     foreach ($Drive in $Drives) {
         if ($PSCmdlet.ShouldProcess("$($Drive.DeviceID) Корзина", 'Очистить')) {
@@ -233,14 +255,19 @@ Function Clear-TempData {
             }
         }
     }
+}
+
+Function Clear-TempContent {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
 
     Remove-Target -Path "$env:SystemRoot\Temp\*" -WhatIf:$WhatIfPreference
     if (Test-Path -LiteralPath 'C:\Temp' -PathType Container) {
         Remove-Target -Path 'C:\Temp\*' -WhatIf:$WhatIfPreference
     }
 
-    foreach ($ProfileName in Get-ProfileName) {
-        $UserRoot = Join-Path 'C:\Users' $ProfileName
+    foreach ($ProfileName in $script:Profiles) {
+        $UserRoot = Join-Path $script:UsersRoot $ProfileName
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Temp\*') -WhatIf:$WhatIfPreference
         Remove-Target -Path (Join-Path $UserRoot 'AppData\Local\Microsoft\Windows\AppCache\*') -WhatIf:$WhatIfPreference
     }
@@ -283,28 +310,14 @@ Function Show-End {
     ""
 }
 
-Function Show-Log_Browser {
-    param([string]$Title)
-    Write-Host -ForegroundColor Green "Очистка кэша $Title"
-    Write-Host -ForegroundColor Green ("-" * (14 + $Title.Length))
-    ""
-}
-
-Function Show-Log_RecycleBin_Temp {
-    Write-Host -ForegroundColor Green "Очистка Корзины и удаление временных файлов"
-    Write-Host -ForegroundColor Green "-------------------------------------------"
-    ""
-}
-
-Function Show-ClearBrowser {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров..."
-    Write-Host -ForegroundColor DarkGreen "_______________________________________________"
-    ""
-}
-
-Function Show-ClearFull {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________________________"
+Function Show-Section {
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Underline,
+        [System.ConsoleColor]$Color = 'Green'
+    )
+    Write-Host -ForegroundColor $Color $Title
+    Write-Host -ForegroundColor $Color $Underline
     ""
 }
 
@@ -319,32 +332,43 @@ Function Show-Summary {
     }
 }
 
-Function ClearBrowser {
-    Show-ClearBrowser
+Function Invoke-BrowserCleanup {
+    Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров...' -Underline ('_' * 47) -Color DarkGreen
     Clear-BrowserCache
     Show-Summary
 }
 
-Function ClearRecycleBinTemp {
-    Show-ClearRecycleBinTemp
-    Clear-TempData
+Function Invoke-TempCleanup {
+    Show-Section -Title 'Выполняется скрипт по очистке Корзины и удалению временных файлов...' -Underline ('_' * 68) -Color DarkGreen
+    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
+    Clear-RecycleBinContent
+    Clear-TempContent
     Show-Summary
 }
 
-Function ClearFull {
-    Show-ClearFull
+Function Invoke-FullCleanup {
+    Show-Section -Title 'Выполняется скрипт по очистке кэша браузеров и Корзины, удалению временных файлов...' -Underline ('_' * 84) -Color DarkGreen
     Clear-BrowserCache
-    Clear-TempData
+    Show-Section -Title 'Очистка Корзины и удаление временных файлов' -Underline ('-' * 43)
+    Clear-RecycleBinContent
+    Clear-TempContent
     Show-Summary
 }
 
-Function Show-ClearRecycleBinTemp {
-    Write-Host -ForegroundColor DarkGreen "Выполняется скрипт по очистке Корзины и удалению временных файлов..."
-    Write-Host -ForegroundColor DarkGreen "____________________________________________________________________"
-    ""
+Function Invoke-CleanupMode {
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet(1, 2, 3)]
+        [int]$Mode
+    )
+    switch ($Mode) {
+        1 { Invoke-BrowserCleanup }
+        2 { Invoke-TempCleanup }
+        3 { Invoke-FullCleanup }
+    }
 }
 
-Function Show-Choice_Screen {
+Function Get-MenuChoice {
     ""
     Write-Host -ForegroundColor Yellow "Выберите режим очистки:"
     Write-Host -ForegroundColor Yellow "1. Очистить только кэши браузеров"
@@ -355,21 +379,19 @@ Function Show-Choice_Screen {
     Write-Host -ForegroundColor Gray "*******************************************************"
     ""
     $Choice = Read-Host "Для продолжения введите номер режима очистки"
-    Switch ($Choice)
-    {
-        1 { ClearBrowser }
-        2 { ClearRecycleBinTemp }
-        3 { ClearFull }
+    switch ($Choice) {
+        1 { return 1 }
+        2 { return 2 }
+        3 { return 3 }
         4 {
             Write-Host -ForegroundColor Red "Выход..."
-            return $false
+            return 0
         }
         Default {
             Write-Host -ForegroundColor Red "Не правильно выбран режим"
-            return $false
+            return 0
         }
     }
-    return $true
 }
 
 #########################
@@ -379,10 +401,17 @@ if ($About) {
     exit 0
 }
 
-$IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
-    [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $IsAdmin) {
+if (-not (Test-Administrator)) {
     Write-Host -ForegroundColor Red "Требуются права администратора. Запустите PowerShell от имени администратора."
+    exit 1
+}
+
+$ProfileInfo = Get-UserProfile
+$script:Profiles = $ProfileInfo.Names
+if (-not $ProfileInfo.Success) {
+    Write-LogLine 'Не удалось получить список пользователей.'
+    Write-Host -ForegroundColor Red "Не удалось получить список пользователей."
+    if ($script:LogPath) { Write-Host -ForegroundColor DarkGray "Подробности: $script:LogPath" }
     exit 1
 }
 
@@ -393,13 +422,14 @@ Show-Warning
 $DidWork = $false
 
 if ($Mode) {
-    switch ($Mode) {
-        1 { ClearBrowser; $DidWork = $true }
-        2 { ClearRecycleBinTemp; $DidWork = $true }
-        3 { ClearFull; $DidWork = $true }
-    }
+    Invoke-CleanupMode -Mode $Mode
+    $DidWork = $true
 } else {
-    $DidWork = Show-Choice_Screen
+    $SelectedMode = Get-MenuChoice
+    if ($SelectedMode) {
+        Invoke-CleanupMode -Mode $SelectedMode
+        $DidWork = $true
+    }
 }
 
 if ($DidWork) {
