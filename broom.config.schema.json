@@ -1,0 +1,271 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/anst-foto/Broom/master/broom.config.schema.json",
+    "title": "Конфигурация Broom (Метла)",
+    "description": "Схема файла broom.config.json: описания браузеров для поиска и реестр целей очистки (браузеры, Temp, Корзина, пользовательские папки).",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "version",
+        "knownBrowsers",
+        "targets"
+    ],
+    "properties": {
+        "version": {
+            "type": "integer",
+            "const": 1,
+            "description": "Версия формата конфигурации."
+        },
+        "scannedAt": {
+            "description": "Время последнего сканирования установленных браузеров и Temp-путей (ISO 8601) или null.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+        },
+        "knownBrowsers": {
+            "description": "Описания браузеров для обнаружения: типичные места установки и пути кэша относительно корня профиля пользователя.",
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/browserDefinition"
+            }
+        },
+        "targets": {
+            "description": "Реестр целей очистки: обнаруженные браузеры, Temp-папки, Корзина и пользовательские папки.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/target"
+            }
+        }
+    },
+    "$defs": {
+        "nonEmptyString": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+        },
+        "browserDefinition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "installPaths",
+                "cachePaths"
+            ],
+            "properties": {
+                "installPaths": {
+                    "description": "Типичные места установки браузера; переменные окружения вроде %ProgramFiles% раскрываются.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/nonEmptyString"
+                    }
+                },
+                "cachePaths": {
+                    "description": "Пути кэша относительно корня профиля пользователя (C:\\Users\\<имя>); поддерживаются маски *.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/nonEmptyString"
+                    }
+                }
+            }
+        },
+        "pathList": {
+            "description": "Непустой список абсолютных путей и/или масок для удаления.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+                "$ref": "#/$defs/nonEmptyString"
+            }
+        },
+        "driveList": {
+            "description": "Буквы дисков для очистки Корзины (например, C:). Пустой список означает все локальные фиксированные диски.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z]:$"
+            }
+        },
+        "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "id",
+                "group",
+                "kind",
+                "name",
+                "enabled",
+                "custom"
+            ],
+            "properties": {
+                "id": {
+                    "description": "Уникальный технический идентификатор цели.",
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^\\S+$"
+                },
+                "group": {
+                    "description": "Группа очистки: browsers — режим 1, temp и recyclebin — режим 2, custom — пользовательская папка.",
+                    "type": "string",
+                    "enum": [
+                        "browsers",
+                        "temp",
+                        "recyclebin",
+                        "custom"
+                    ]
+                },
+                "kind": {
+                    "description": "Тип цели: browser и folder удаляются по путям, recyclebin — через Clear-RecycleBin.",
+                    "type": "string",
+                    "enum": [
+                        "browser",
+                        "folder",
+                        "recyclebin"
+                    ]
+                },
+                "name": {
+                    "$ref": "#/$defs/nonEmptyString",
+                    "description": "Отображаемое имя цели."
+                },
+                "enabled": {
+                    "description": "Участвует ли цель в очистке.",
+                    "type": "boolean"
+                },
+                "custom": {
+                    "description": "Создана ли цель пользователем вручную; такие цели сохраняются при пересканировании.",
+                    "type": "boolean"
+                },
+                "paths": {
+                    "$ref": "#/$defs/pathList"
+                },
+                "drives": {
+                    "$ref": "#/$defs/driveList"
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "kind": {
+                                "enum": [
+                                    "browser",
+                                    "folder"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "kind"
+                        ]
+                    },
+                    "then": {
+                        "required": [
+                            "paths"
+                        ],
+                        "properties": {
+                            "paths": {
+                                "$ref": "#/$defs/pathList"
+                            }
+                        },
+                        "not": {
+                            "required": [
+                                "drives"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "kind": {
+                                "const": "recyclebin"
+                            }
+                        },
+                        "required": [
+                            "kind"
+                        ]
+                    },
+                    "then": {
+                        "required": [
+                            "drives"
+                        ],
+                        "properties": {
+                            "drives": {
+                                "$ref": "#/$defs/driveList"
+                            }
+                        },
+                        "not": {
+                            "required": [
+                                "paths"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "kind": {
+                                "const": "browser"
+                            }
+                        },
+                        "required": [
+                            "kind"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "group": {
+                                "const": "browsers"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "kind": {
+                                "const": "folder"
+                            }
+                        },
+                        "required": [
+                            "kind"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "group": {
+                                "enum": [
+                                    "temp",
+                                    "custom"
+                                ]
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "kind": {
+                                "const": "recyclebin"
+                            }
+                        },
+                        "required": [
+                            "kind"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "group": {
+                                "const": "recyclebin"
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}
