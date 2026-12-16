@@ -1,0 +1,148 @@
+{
+    "version": 1,
+    "scannedAt": null,
+    "knownBrowsers": {
+        "Microsoft Edge": {
+            "installPaths": [
+                "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+                "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Microsoft Edge SxS": {
+            "installPaths": [
+                "%LocalAppData%\\Microsoft\\Edge SxS\\Application\\msedge.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Microsoft\\Edge SxS\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Microsoft\\Edge SxS\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Microsoft\\Edge SxS\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Microsoft\\Edge SxS\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Microsoft\\Edge SxS\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Cent Browser": {
+            "installPaths": [
+                "%LocalAppData%\\CentBrowser\\Application\\chrome.exe",
+                "%ProgramFiles%\\CentBrowser\\Application\\chrome.exe",
+                "%ProgramFiles(x86)%\\CentBrowser\\Application\\chrome.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\CentBrowser\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\CentBrowser\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\CentBrowser\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\CentBrowser\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\CentBrowser\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Vivaldi": {
+            "installPaths": [
+                "%LocalAppData%\\Vivaldi\\Application\\vivaldi.exe",
+                "%ProgramFiles%\\Vivaldi\\Application\\vivaldi.exe",
+                "%ProgramFiles(x86)%\\Vivaldi\\Application\\vivaldi.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Vivaldi\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Vivaldi\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Vivaldi\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Vivaldi\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Vivaldi\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Google Chrome": {
+            "installPaths": [
+                "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+                "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+                "%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Google\\Chrome\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Google\\Chrome\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Google\\Chrome\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Google\\Chrome\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Chromium": {
+            "installPaths": [
+                "%LocalAppData%\\Chromium\\Application\\chrome.exe",
+                "%ProgramFiles%\\Chromium\\Application\\chrome.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Chromium\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Chromium\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Chromium\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Chromium\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Chromium\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Яндекс.Браузер": {
+            "installPaths": [
+                "%LocalAppData%\\Yandex\\YandexBrowser\\Application\\browser.exe",
+                "%ProgramFiles%\\Yandex\\YandexBrowser\\Application\\browser.exe",
+                "%ProgramFiles(x86)%\\Yandex\\YandexBrowser\\Application\\browser.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Yandex\\YandexBrowser\\User Data\\Default\\Cache\\Cache_Data\\*",
+                "AppData\\Local\\Yandex\\YandexBrowser\\User Data\\Default\\Code Cache\\*",
+                "AppData\\Local\\Yandex\\YandexBrowser\\User Data\\Default\\GPUCache\\*",
+                "AppData\\Local\\Yandex\\YandexBrowser\\User Data\\Default\\Service Worker\\CacheStorage\\*",
+                "AppData\\Local\\Yandex\\YandexBrowser\\User Data\\Default\\ShaderCache\\*"
+            ]
+        },
+        "Opera": {
+            "installPaths": [
+                "%LocalAppData%\\Programs\\Opera\\opera.exe",
+                "%ProgramFiles%\\Opera\\opera.exe",
+                "%ProgramFiles(x86)%\\Opera\\opera.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Opera Software\\Opera Stable\\Cache\\*",
+                "AppData\\Local\\Opera Software\\Opera Stable\\Code Cache\\*",
+                "AppData\\Roaming\\Opera Software\\Opera Stable\\GPUCache\\*"
+            ]
+        },
+        "Mozilla Firefox": {
+            "installPaths": [
+                "%ProgramFiles%\\Mozilla Firefox\\firefox.exe",
+                "%ProgramFiles(x86)%\\Mozilla Firefox\\firefox.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Mozilla\\Firefox\\Profiles\\*\\cache2\\entries\\*",
+                "AppData\\Local\\Mozilla\\Firefox\\Profiles\\*\\startupCache\\*",
+                "AppData\\Local\\Mozilla\\Firefox\\Profiles\\*\\thumbnails\\*",
+                "AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\datareporting\\archived\\*"
+            ]
+        },
+        "Internet Explorer": {
+            "installPaths": [
+                "%ProgramFiles%\\Internet Explorer\\iexplore.exe",
+                "%ProgramFiles(x86)%\\Internet Explorer\\iexplore.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Microsoft\\Windows\\INetCache\\*",
+                "AppData\\Local\\Microsoft\\Windows\\WebCache\\*",
+                "AppData\\Local\\Microsoft\\Windows\\WER\\*"
+            ]
+        },
+        "Waterfox": {
+            "installPaths": [
+                "%ProgramFiles%\\Waterfox\\waterfox.exe",
+                "%ProgramFiles(x86)%\\Waterfox\\waterfox.exe"
+            ],
+            "cachePaths": [
+                "AppData\\Local\\Waterfox\\Profiles\\*\\cache2\\entries\\*",
+                "AppData\\Local\\Waterfox\\Profiles\\*\\startupCache\\*",
+                "AppData\\Local\\Waterfox\\Profiles\\*\\thumbnails\\*",
+                "AppData\\Roaming\\Waterfox\\Profiles\\*\\datareporting\\archived\\*"
+            ]
+        }
+    },
+    "targets": []
+}
