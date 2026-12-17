@@ -61,7 +61,7 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 2. Сохраняете скрипт из PowerShell Gallery - `Save-Script -Name Broom -Path <path>`. _Доступен только PS-скрипт; при отсутствии шаблона конфиг создаётся пустым и настраивается через `-Configure`_
 3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _EXE-файл публикуется как артефакт релиза_
 
-Скрипт загружает модули из папки `Modules` рядом со скриптом \(входит в zip-архив репозитория\). При скачивании только `Broom.ps1` \(например, через `Save-Script`\) папку `Modules` нужно взять из репозитория. Сборка EXE и публикация в PowerShell Gallery пока не упаковывают модули.
+Код разделён на модули в папке `Modules` \(входит в zip-архив репозитория\). При запуске из репозитория `Broom.ps1` загружает модули из `Modules`. Сборка в EXE \(`ConvertPS2EXE.ps1`\) и публикация в PowerShell Gallery \(`PublishPowerShellGallery.ps1`\) объединяют модули с `Broom.ps1` в один скрипт: собранный EXE и скрипт, скачанный через `Save-Script`, автономны и папку `Modules` не требуют.
 
 ## Конфигурация
 
@@ -254,7 +254,7 @@ Install-Module ps2exe -Scope CurrentUser
 .\ConvertPS2EXE.ps1            # или .\ConvertPS2EXE.ps1 -InstallModule
 ```
 
-Сборка создаёт `Broom.exe` с манифестом `requireAdmin` \(UAC\), иконкой и версией. Файл `Broom.exe` в репозиторий не коммитится — он попадает только в релизы.
+Сборка объединяет `Broom.ps1` с модулями из `Modules` в один скрипт и встраивает в EXE шаблон `broom.config.json` и схему `broom.config.schema.json` — при запуске они извлекаются рядом с EXE, поэтому `Broom.exe` работает без папки `Modules`. Сборка создаёт `Broom.exe` с манифестом `requireAdmin` \(UAC\), иконкой и версией. Файл `Broom.exe` в репозиторий не коммитится — он попадает только в релизы.
 
 * Модуль: [**PS2EXE**](https://github.com/MScholtes/PS2EXE) v1.0.18 by Markus Scholtes — License: **MS-PL**
 * Графическая оболочка: [**Win-PS2EXE**](https://github.com/MScholtes/Win-PS2EXE) v1.0.1.3, License: MIT
@@ -312,7 +312,8 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSSc
 * `Broom.Cleanup.Tests.ps1` — удаление по маскам, группы целей, Корзина, `-WhatIf`;
 * `Broom.UI.Tests.ps1` — меню, вывод, настройка конфига;
 * `Broom.App.Tests.ps1` — сценарии основного приложения;
-* `Broom.Main.Tests.ps1` — разбор модулей и запуск `Broom.ps1` в дочернем процессе.
+* `Broom.Main.Tests.ps1` — разбор модулей и запуск `Broom.ps1` в дочернем процессе;
+* `Broom.Bundle.Tests.ps1` — сборка объединённого скрипта `Build/New-BroomBundle.ps1` и его запуск.
 
 Локальный запуск:
 
