@@ -61,6 +61,8 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 2. Сохраняете скрипт из PowerShell Gallery - `Save-Script -Name Broom -Path <path>`. _Доступен только PS-скрипт; при отсутствии шаблона конфиг создаётся пустым и настраивается через `-Configure`_
 3. Выбирайте релиз и скачивайте - [https://github.com/anst-foto/Broom/releases](https://github.com/anst-foto/Broom/releases) _EXE-файл публикуется как артефакт релиза_
 
+Скрипт загружает модули из папки `Modules` рядом со скриптом \(входит в zip-архив репозитория\). При скачивании только `Broom.ps1` \(например, через `Save-Script`\) папку `Modules` нужно взять из репозитория. Сборка EXE и публикация в PowerShell Gallery пока не упаковывают модули.
+
 ## Конфигурация
 
 Скрипт не содержит списка браузеров и путей очистки — всё берётся из конфига:
@@ -86,6 +88,104 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 * `.\Broom.ps1 -Rescan` — пересканировать браузеры и Temp по `knownBrowsers` \(пользовательские цели и состояние `enabled` сохраняются\);
 * `.\Broom.ps1 -ValidateConfig` — проверить конфиг по схеме \(код возврата `0` — корректен, `1` — ошибки\); права администратора не нужны.
 
+## Модули
+
+Код разделён на модули в папке `Modules`; `Broom.ps1` — тонкая точка входа, которая импортирует модули, создаёт контекст `New-BroomContext` и вызывает `Invoke-BroomApplication`.
+
+### Схема модулей
+
+```mermaid
+flowchart TD
+    Entry["Broom.ps1<br/>точка входа"] --> Core["Broom.Core.psm1<br/>контекст, журнал, профили"]
+    Entry --> App["Broom.App.psm1<br/>оркестрация режимов"]
+    App --> Core
+    App --> Config["Broom.Config.psm1<br/>конфиг, проверка, цели"]
+    App --> UI["Broom.UI.psm1<br/>вывод и меню"]
+    App --> Cleanup["Broom.Cleanup.psm1<br/>удаление и Корзина"]
+    Config --> Core
+    UI --> Core
+    UI --> Config
+    Cleanup --> Core
+    Cleanup --> Config
+    Cleanup --> UI
+```
+
+Стрелка `A --> B` означает, что модуль `A` импортирует `B` и вызывает его функции. Все модули работают с общим объектом контекста и не хранят глобального состояния.
+
+### Функции модулей
+
+#### Broom.Core.psm1
+
+| Функция | Назначение |
+|---|---|
+| `New-BroomContext` | Создаёт объект контекста выполнения: пути конфига и журнала, `UsersRoot`, профили, `ErrorLog`, `DeleteCount`, `Config`. |
+| `Write-LogLine` | Добавляет сообщение в `ErrorLog` и пишет его в файл журнала с датой и временем. |
+| `Test-BroomProperty` | Проверяет наличие свойства у объекта, устойчиво к `$null`. |
+| `Get-UserProfile` | Получает имена обычных локальных профилей через `Win32_UserProfile`. |
+| `Test-Administrator` | Проверяет, запущен ли процесс с правами администратора. |
+
+#### Broom.Config.psm1
+
+| Функция | Назначение |
+|---|---|
+| `Test-BroomStringArray` | Проверяет массив непустых строк; опционально допускает пустой массив и формат букв дисков. |
+| `Test-BroomPathPattern` | Проверяет существование пути или маски, снимая завершающую `\*`. |
+| `Read-BroomConfig` | Читает JSON-конфиг; выбрасывает ошибку, если файл отсутствует или пуст. |
+| `Write-BroomConfig` | Сохраняет конфиг в JSON, создавая каталог при необходимости. |
+| `New-BroomConfig` | Создаёт и записывает пустой валидный конфиг (`version: 1`, пустые `knownBrowsers` и `targets`). |
+| `Initialize-BroomConfig` | Берёт рабочий конфиг, копирует шаблон или создаёт пустой; возвращает состояние (`Created`, `FromTemplate`, `EmptyCreated`). |
+| `Test-BroomBrowserDefinition` | Валидирует одно описание браузера в `knownBrowsers`. |
+| `Test-BroomTarget` | Валидирует одну цель: поля, связку `kind`/`group`, `paths`/`drives`, уникальность `id`. |
+| `Test-BroomConfig` | Полная проверка файла конфига; возвращает `IsValid` и список `Errors`. |
+| `ConvertTo-TargetId` | Формирует технический `id` цели из префикса и имени. |
+| `Find-InstalledBrowserTarget` | Ищет кэши браузеров в профилях по `knownBrowsers.cachePaths`. |
+| `Get-TempTarget` | Формирует цели `temp:system` и `temp:user` по существующим каталогам Temp и AppCache. |
+| `Get-RecycleBinTarget` | Формирует спеццель Корзины со списком локальных фиксированных дисков. |
+| `Get-BroomTarget` | Собирает автоцели, сохраняет пользовательские цели (`custom`) и состояние `enabled`. |
+| `Update-BroomTarget` | Пересобирает `targets` и обновляет `scannedAt`. |
+| `Get-EnabledTarget` | Отбирает включённые цели по группам. |
+
+#### Broom.Cleanup.psm1
+
+| Функция | Назначение |
+|---|---|
+| `Remove-Target` | Удаляет файлы/каталоги по пути или маске с учётом `-WhatIf`; ошибки пишет в журнал. |
+| `Clear-Target` | Очищает включённые цели указанных групп через `Remove-Target`. |
+| `Clear-BrowserCache` | Очистка группы `browsers`. |
+| `Clear-TempContent` | Очистка группы `temp`. |
+| `Clear-CustomContent` | Очистка группы `custom`. |
+| `Clear-RecycleBinContent` | Очистка Корзины через `Clear-RecycleBin` на дисках из конфига; пустой список — все фиксированные диски. |
+
+#### Broom.UI.psm1
+
+| Функция | Назначение |
+|---|---|
+| `Show-About` | Выводит сведения о программе, лицензии, путях журнала и конфига. |
+| `Show-Warning` | Показывает предупреждение закрыть браузеры и список активных браузеров. |
+| `Show-End` | Выводит сообщение о завершении работы. |
+| `Show-Section` | Печатает заголовок раздела и строку-подчёркивание. |
+| `Show-Summary` | Выводит итог: сколько удалено, ошибки, путь к журналу. |
+| `Show-ConfigCheck` | Выводит результат проверки конфига и возвращает `true`/`false`. |
+| `Get-MenuChoice` | Главное меню: возвращает режим 1–3, 4 (проверка конфига) или 0 (выход). |
+| `Read-BroomList` | Ввод списка путей через `;`. |
+| `Read-BroomDrive` | Ввод букв дисков Корзины; `all` — все фиксированные диски. |
+| `Select-BroomTarget` | Выбор цели из списка; опционально только пользовательские. |
+| `Select-KnownBrowser` | Выбор браузера из `knownBrowsers`. |
+| `Show-BroomConfig` | Выводит содержимое конфигурации: `knownBrowsers` и `targets`. |
+| `Show-KnownBrowserMenu` | Подменю управления списком известных браузеров. |
+| `Show-ConfigureMenu` | Меню настройки конфига (`-Configure`). |
+
+#### Broom.App.psm1
+
+| Функция | Назначение |
+|---|---|
+| `Invoke-BroomApplication` | Основной сценарий приложения: параметры, конфиг, проверка, очистка, код возврата. |
+| `Invoke-CleanupMode` | Выбор сценария очистки по режиму 1–3. |
+| `Invoke-BrowserCleanup` | Режим 1: заголовок, очистка кэша браузеров, сводка. |
+| `Invoke-TempCleanup` | Режим 2: Корзина, Temp, сводка. |
+| `Invoke-FullCleanup` | Режим 3: браузеры, Корзина, Temp, пользовательские папки, сводка. |
+| `Get-CheckedUserProfile` | Внутренняя (не экспортируется): получает профили пользователей и сообщает об ошибке. |
+
 ## Безопасность запуска
 
 * Скрипт **безвозвратно** удаляет файлы кэша и содержимое Корзины, работает с профилями всех пользователей.
@@ -110,11 +210,11 @@ PowerShell-скрипт по очистке кэша браузеров и Ко�
 Без `-Mode` скрипт показывает интерактивное меню.
 
 ```powershell
-. \Broom.ps1 -Mode 1 -WhatIf
-. \Broom.ps1 -Mode 3 -LogPath C:\Logs\broom.log
-. \Broom.ps1 -Configure
-. \Broom.ps1 -Rescan
-. \Broom.ps1 -ValidateConfig
+.\Broom.ps1 -Mode 1 -WhatIf
+.\Broom.ps1 -Mode 3 -LogPath C:\Logs\broom.log
+.\Broom.ps1 -Configure
+.\Broom.ps1 -Rescan
+.\Broom.ps1 -ValidateConfig
 ```
 
 ## Журнал ошибок
@@ -191,15 +291,35 @@ git switch develop && git merge --no-ff hotfix/имя
 
 При пуше в `master`, `develop`, `release/**`, `hotfix/**` и при pull request в `develop`/`master` запускается GitHub Actions \(`.github/workflows/ci.yml`\):
 
-* **PSScriptAnalyzer** — на `windows-latest` и `ubuntu-latest`, правила и исключения заданы в `PSScriptAnalyzerSettings.psd1` \(ошибки и предупреждения = падение сборки\)
-* **Разбор скриптов** — все `.ps1` проверяются парсером в PowerShell 7 и Windows PowerShell 5.1
+* **PSScriptAnalyzer** — на `windows-latest` и `ubuntu-latest`, проверяются скрипты, модули и тесты; правила и исключения заданы в `PSScriptAnalyzerSettings.psd1` \(ошибки и предупреждения = падение сборки\)
+* **Разбор скриптов** — все `.ps1` и `.psm1` проверяются парсером в PowerShell 7 и Windows PowerShell 5.1
+* **Автотесты** — Pester 5.7.1 на `windows-latest` в PowerShell 7 и Windows PowerShell 5.1
 * **Проверка версии** — `Test-ScriptFileInfo` для `Broom.ps1` \(`.VERSION` должен быть валидным `System.Version`\)
 
-Локально то же самое:
+Локально:
 
 ```powershell
 Install-Module PSScriptAnalyzer -Scope CurrentUser
 Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning -Settings ./PSScriptAnalyzerSettings.psd1
+```
+
+## Автотесты
+
+Тесты лежат в `Tests/` и написаны на Pester 5:
+
+* `Broom.Core.Tests.ps1` — контекст, журналирование, профили пользователей;
+* `Broom.Config.Tests.ps1` — валидация конфига, чтение/запись, сканирование целей;
+* `Broom.Cleanup.Tests.ps1` — удаление по маскам, группы целей, Корзина, `-WhatIf`;
+* `Broom.UI.Tests.ps1` — меню, вывод, настройка конфига;
+* `Broom.App.Tests.ps1` — сценарии основного приложения;
+* `Broom.Main.Tests.ps1` — разбор модулей и запуск `Broom.ps1` в дочернем процессе.
+
+Локальный запуск:
+
+```powershell
+Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+Import-Module Pester -RequiredVersion 5.7.1
+$Result = Invoke-Pester -Path ./Tests -PassThru
 ```
 
 ## Последние правки (2026)
