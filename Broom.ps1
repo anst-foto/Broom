@@ -1,6 +1,6 @@
 ﻿<#PSScriptInfo
 
-.VERSION 0.29.4
+.VERSION 0.30.0
 
 .GUID 1b158786-70ac-433f-b3f3-87b9e1baac75
 
@@ -15,9 +15,10 @@
 .PROJECTURI https://github.com/anst-foto/Broom
 
 .RELEASENOTES
-Текущая разработка (после 0.29.4): цели очистки хранятся в broom.config.json,
-        список браузеров берётся из конфига, сканирование установленных браузеров
-        и Temp-папок, режимы -Configure/-Rescan/-ValidateConfig.
+v0.30.0:  Цели очистки и список браузеров вынесены в broom.config.json, сканирование
+          установленных браузеров и Temp, режимы -Configure/-Rescan/-ValidateConfig,
+          код разделён на модули, автотесты Pester 5, исправления масок, -WhatIf
+          и полной очистки.
         Код разделён на модули Modules\Broom.*.psm1, добавлены автотесты Pester.
 v0.29.4:  Коды возврата, проверка прав администратора, обработка ошибок без потери
           информации, очистка Корзины через Clear-RecycleBin, локальные диски через CIM,

@@ -13,7 +13,7 @@
     It 'Broom.ps1 имеет корректный .VERSION' {
         $scriptPath = Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'Broom.ps1'
         $info = Test-ScriptFileInfo -Path $scriptPath
-        ([version]$info.Version) | Should -Be ([version]'0.29.4')
+        ([version]$info.Version) | Should -Be ([version]'0.30.0')
     }
 
     It 'Broom.ps1 -About запускается в дочернем процессе и возвращает 0' {
